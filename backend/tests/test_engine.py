@@ -49,3 +49,24 @@ def test_analyze_detects_and_fixer_resolves_issues():
     fixed = fix_docx_bytes(raw, standard)
     after = analyze_docx_bytes(fixed, "mau_fixed.docx", standard)
     assert after.summary.total_issues == 0
+
+
+def test_fixer_keeps_body_wording_while_fixing_page():
+    standard = get_standard("nd30_2020")
+    body = "Cơ quan hoàn thành báo cáo quý I theo đúng tiến độ được giao."
+    doc = Document()
+    section = doc.sections[0]
+    section.page_width = Mm(215.9)
+    section.page_height = Mm(279.4)
+    paragraph = doc.add_paragraph(body)
+    paragraph.runs[0].font.name = "Arial"
+    paragraph.runs[0].font.size = Pt(11)
+    buf = BytesIO()
+    doc.save(buf)
+
+    fixed = fix_docx_bytes(buf.getvalue(), standard)
+    after_doc = Document(BytesIO(fixed))
+    assert any(paragraph.text == body for paragraph in after_doc.paragraphs)
+
+    after = analyze_docx_bytes(fixed, "giu-chu.docx", standard)
+    assert "page_size" not in {issue.rule_id for issue in after.issues}
