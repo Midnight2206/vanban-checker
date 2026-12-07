@@ -7,6 +7,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
+from app.engine.pagination import read_pagination
 from app.standards.base import DocumentStandard
 
 EMU_PER_MM = 36000.0
@@ -359,6 +360,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
     errors = sum(1 for item in issues if item.severity == "error")
     warnings = sum(1 for item in issues if item.severity == "warning")
     auto_fixable = sum(1 for item in issues if item.auto_fixable)
+    pages, sections, pagination = read_pagination(doc)
 
     return AnalysisResult(
         filename=filename,
@@ -373,4 +375,8 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             section_count=len(doc.sections),
         ),
         issues=issues,
+        page_count=len(pages),
+        pagination=pagination,
+        pages=pages,
+        sections=sections,
     )
