@@ -1129,8 +1129,7 @@
 .finding {
   display: grid;
   width: 100%;
-  grid-template-columns: 3.625rem minmax(0, 1fr);
-  gap: 0.625rem;
+  grid-template-columns: minmax(0, 1fr);
   border: 0;
   border-top: 1px solid var(--border);
   background: transparent;
@@ -1138,15 +1137,6 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.finding-code {
-  color: var(--muted-foreground);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 
 .rule-fold {

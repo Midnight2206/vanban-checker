@@ -50,5 +50,7 @@ jobs:
       # do not add a linter package to invent a lint job.
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Test issue list copy
+        run: npm test
       - name: Build
         run: npm run build

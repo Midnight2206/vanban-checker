@@ -124,6 +124,28 @@ const GROUP_LABELS: Record<string, string> = {
 
 const GROUP_ORDER = ["component", "page_layout", "typography", "paragraph", "administrative", "other"];
 
+export interface IssueListCopy {
+  title: string;
+  message: string;
+  excerpt: string;
+  suggestion: string;
+  location: string;
+}
+
+export function issueListCopy(issue: IssueItem): IssueListCopy {
+  const excerpt =
+    issue.current_value && issue.current_value !== issue.title && issue.current_value !== "Không có"
+      ? issue.current_value
+      : "";
+  return {
+    title: issue.title,
+    message: issue.message !== issue.title ? issue.message : "",
+    excerpt,
+    suggestion: issue.expected_value ? `Đề xuất: ${issue.expected_value}` : "",
+    location: issue.location,
+  };
+}
+
 export function groupIssues(issues: IssueItem[]): { id: string; label: string; items: IssueItem[] }[] {
   const buckets = new Map<string, IssueItem[]>();
   for (const issue of issues) {
