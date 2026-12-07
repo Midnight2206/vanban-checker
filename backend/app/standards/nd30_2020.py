@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.standards.base import ComponentFormat, DocumentStandard, MarginRule
+from app.standards.base import ComponentFormat, DocumentStandard, MarginRule, PageNumberRule
 
 _APPENDIX = "Phụ lục I, Nghị định 30/2020/NĐ-CP"
 
@@ -128,5 +128,20 @@ ND30_2020 = DocumentStandard(
         italic=False,
         alignment=None,
         reference=f"{_APPENDIX}, Mục 7.đ và Mục V",
+    ),
+    # Mục I khoản 7: đánh từ số 1, chữ số Ả Rập, 13–14, đứng, canh giữa phần lề trên,
+    # không hiển thị số trang thứ nhất. Mục V cột mẫu dùng 14, nằm trong khoảng đó.
+    page_number=PageNumberRule(
+        start_number=1,
+        show_from_page=2,
+        position="header",
+        alignment="center",
+        size_pt_min=13,
+        size_pt_max=14,
+        size_pt_default=14,
+        bold=False,
+        italic=False,
+        arabic=True,
+        reference=f"{_APPENDIX}, Phần I, Mục I, khoản 7",
     ),
 )
