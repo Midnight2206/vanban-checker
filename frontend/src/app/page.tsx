@@ -86,11 +86,11 @@ const FALLBACK_STANDARDS: StandardItem[] = [
     description: "Quy chuẩn thể thức và kỹ thuật trình bày văn bản hành chính nhà nước.",
   },
   {
-    id: "bqp_183_2020",
-    name: "Thông tư 183/2020/TT-BQP (Văn bản Bộ Quốc phòng)",
-    short_name: "TT 183/2020/TT-BQP",
-    reference: "Thông tư 183/2020/TT-BQP & Nghị định 30/2020/NĐ-CP",
-    description: "Quy chuẩn thể thức và kỹ thuật trình bày văn bản trong Bộ Quốc phòng (cỡ chữ nội dung 14pt).",
+    id: "bqp_tt68_2023",
+    name: "Thông tư 68/2023/TT-BQP (Văn bản Bộ Quốc phòng)",
+    short_name: "TT 68/2023/TT-BQP",
+    reference: "Phụ lục I, Thông tư 68/2023/TT-BQP",
+    description: "Quy chuẩn thể thức văn bản trong Bộ Quốc phòng, hiệu lực 09/11/2023.",
   },
 ];
 

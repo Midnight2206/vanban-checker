@@ -1,7 +1,7 @@
 # AGENTS.md — vanban-checker
 
 Công cụ kiểm tra và tự sửa thể thức văn bản hành chính (.docx) theo quy chuẩn
-Nghị định 30/2020/NĐ-CP và Thông tư 183/2020/TT-BQP.
+Nghị định 30/2020/NĐ-CP và Thông tư 68/2023/TT-BQP.
 
 Chủ dự án: Khánh Trần.
 
