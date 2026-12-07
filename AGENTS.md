@@ -37,7 +37,7 @@ Rule luôn áp dụng: `.cursor/rules/owner-preferences.mdc`.
 
 - Task giao diện chỉ sửa lớp hiển thị. Không sửa logic nghiệp vụ, API hay backend trong task đó. `designer` chọn hướng nhìn và viết spec thiết kế ngắn. `frontend-engineer` sửa giao diện theo spec đó. `ui-ux-agent` chỉ review, không sửa.
 - Giao diện đơn giản, gọn. Không thêm đoạn văn giải thích. Chỉ hiện chữ khi là lỗi, trạng thái rỗng, hoặc cảnh báo quan trọng.
-- Làm mobile-first. Không làm vỡ bố cục desktop.
+- Làm desktop trước. Văn bản được sửa chủ yếu trên máy tính. Mobile chỉ cần dùng được, không vỡ.
 - Không commit `.env`, token, hay secret. `.gitignore` đã chặn `.env` và `.env.*`, và vẫn giữ `.env.example`.
 
 ## Quy trình đa agent (bắt buộc cho việc không tầm thường)
@@ -58,7 +58,7 @@ Vai trò:
 | Planner | Làm rõ yêu cầu, viết spec và plan. Không triển khai | subagent `planner`. Skill `brainstorming`, `spec-driven-development`, `writing-plans`. Repo lớn thì gọi `explorer` trước |
 | Implementer | Làm đúng 1 task logic hoặc backend, test trước, chỉ sửa file được giao | subagent `implementer` |
 | Designer | Hướng nhìn và spec thiết kế ngắn. Không sửa mã ứng dụng | subagent `designer`. Skill `frontend-design`, `ui-ux-pro-max`, `web-design-guidelines`, `accessibility-compliance` |
-| Frontend engineer | Chỉ sửa giao diện theo spec của designer. Không đụng logic nghiệp vụ, API, backend | subagent `frontend-engineer`. Skill `mobile-first`, `ui-ux-pro-max` |
+| Frontend engineer | Chỉ sửa giao diện theo spec của designer. Không đụng logic nghiệp vụ, API, backend | subagent `frontend-engineer`. Bố cục desktop trước. Skill `ui-ux-pro-max` |
 | Devops / phát hành | CI, Docker, Compose, ghi chú phát hành. Không đổi hành vi ứng dụng | subagent `devops`. Skill `ci-cd-and-automation`, `deployment-patterns`, `shipping-and-launch` |
 | Code review | Review diff độc lập, không phải agent vừa viết task | subagent `code-reviewer` |
 | Test review | Review độ phủ và test biên, không viết thay TDD | subagent `test-engineer` |

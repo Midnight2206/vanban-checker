@@ -18,7 +18,7 @@ Thứ tự việc giao diện: `designer` → `frontend-engineer` → `code-revi
 
 ## Cách làm
 1. Đọc lần lượt `.agents/skills/frontend-design/SKILL.md`, `.agents/skills/ui-ux-pro-max/SKILL.md`, `.agents/skills/web-design-guidelines/SKILL.md`, `.agents/skills/accessibility-compliance/SKILL.md`. Tra `ui-ux-pro-max` khi cần một quyết định màu, chữ, hoặc mật độ. Bỏ kết quả lệch sản phẩm (trang marketing, SaaS mẫu) và nói đã bỏ.
-2. Đọc `.agents/skills/mobile-first/SKILL.md` cho vùng chạm, cỡ chữ ô nhập từ 16px, và không tràn ngang. Skill đó khóa pixel desktop cho app khác. Với task thiết kế lại màn hình của repo này, làm mobile-first và vẫn dựng bố cục desktop dùng được. Không khóa pixel desktop.
+2. Bố cục desktop trước. Văn bản được sửa chủ yếu trên máy tính: tối ưu desktop và laptop, mobile chỉ cần dùng được, không vỡ và không tràn ngang. Không đọc `.agents/skills/mobile-first/SKILL.md` để khóa pixel desktop. Skill đó dành cho app khác.
 3. Giao diện đơn giản. Không thêm đoạn văn giải thích. Chỉ hiện chữ cho lỗi, trạng thái rỗng, và cảnh báo quan trọng. Chữ trên giao diện viết tiếng Việt. Tên token, biến, và commit viết tiếng Anh.
 4. Bám chủ đề văn bản hành chính: phiếu sửa thể thức, không trang giới thiệu. Một họ chữ giữ được dấu tiếng Việt. Có sáng và tối. Không dùng bộ thẻ bo tròn, bóng đổ mềm, nhãn chữ hoa dãn cách, hay đoạn mở đầu.
 5. Không thêm thư viện khi chưa nêu lý do và chưa ghim version. Ưu tiên Tailwind và token sẵn có.
