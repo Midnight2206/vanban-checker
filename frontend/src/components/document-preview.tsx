@@ -20,6 +20,18 @@ export interface SpotIssue {
   section_index: number | null;
   start: number | null;
   end: number | null;
+  component?: string | null;
+  current_value?: string;
+}
+
+const BOTTOM_COMPONENTS = new Set(["recipients", "signature"]);
+
+function isMissingMark(issue: SpotIssue): boolean {
+  return issue.paragraph_index == null && Boolean(issue.component) && issue.current_value === "Không có";
+}
+
+function markSlot(issue: SpotIssue): "top" | "bottom" {
+  return issue.component && BOTTOM_COMPONENTS.has(issue.component) ? "bottom" : "top";
 }
 
 const A4_WIDTH_MM = 210;
@@ -139,6 +151,38 @@ function MarkedText({
         );
       })}
     </span>
+  );
+}
+
+function MissingMarks({
+  issues,
+  selectedId,
+  onPickIssue,
+}: {
+  issues: SpotIssue[];
+  selectedId: string | null;
+  onPickIssue: (id: string) => void;
+}) {
+  if (issues.length === 0) return null;
+  return (
+    <div className="miss-list">
+      {issues.map((issue) => {
+        const selected = selectedId === issue.id;
+        return (
+          <button
+            key={issue.id}
+            type="button"
+            data-spot={issue.location}
+            data-issue={issue.id}
+            aria-pressed={selected}
+            className={`miss-mark ${issue.severity === "warning" ? "is-warning" : "is-error"} ${selected ? "spot-on" : ""}`}
+            onClick={() => onPickIssue(issue.id)}
+          >
+            ▲ {issue.title}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -292,9 +336,11 @@ export function DocumentPreview({
   }, []);
 
   const pageWidth = useMemo(() => {
+    if (frame.width <= 0) return 0;
     const availH = Math.max(0, frame.height - 56);
-    if (frame.width <= 0 || availH <= 0) return 0;
-    return Math.min(frame.width, availH * (A4_WIDTH_MM / A4_HEIGHT_MM));
+    const fitted = availH > 0 ? Math.min(frame.width, availH * (A4_WIDTH_MM / A4_HEIGHT_MM)) : frame.width;
+    if (fitted >= 460 || frame.width < 460) return fitted;
+    return Math.min(frame.width, 640);
   }, [frame.height, frame.width]);
 
   const wordPages = pages.length > 0 ? pages : [{ page: 1, paragraph_index: 1, start: 0, section_index: 1 }];
@@ -307,6 +353,7 @@ export function DocumentPreview({
   const jumpedId = useRef<string | null>(null);
 
   function pageFor(issue: SpotIssue): number {
+    if (isMissingMark(issue)) return markSlot(issue) === "bottom" ? pageCount - 1 : 0;
     const paragraph = issue.paragraph_index ?? Number(/^Đoạn (\d+)$/.exec(issue.location)?.[1] ?? 0);
     const start = issue.start ?? 0;
     if (paragraph > 0) {
@@ -339,6 +386,8 @@ export function DocumentPreview({
     const spot =
       stageRef.current?.querySelector<HTMLElement>(`[data-issue="${CSS.escape(selected.id)}"]`) ??
       stageRef.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(selected.location)}"]`);
+    const reduce = reduced.current;
+    spot?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
     spot?.focus({ preventScroll: true });
   }, [selected, safePage, wordPages]);
 
@@ -372,7 +421,16 @@ export function DocumentPreview({
   const sectionIssues = issues.filter(
     (issue) => issue.paragraph_index == null && issue.section_index != null && issue.section_index === current.section_index,
   );
-  const sectionMark = wholeMark(sectionIssues);
+  const layoutIssue = sectionIssues.find((issue) => !isMissingMark(issue));
+  const sectionMark = wholeMark(sectionIssues.filter((issue) => !isMissingMark(issue)));
+  const missingOnPage = issues.filter((issue) => {
+    if (!isMissingMark(issue)) return false;
+    if (issue.section_index != null && current.section_index != null && issue.section_index !== current.section_index) {
+      return false;
+    }
+    const slot = markSlot(issue);
+    return slot === "top" ? safePage === 0 : safePage === pageCount - 1;
+  });
   const pad = {
     paddingTop: margins.top * scale,
     paddingRight: margins.right * scale,
@@ -393,7 +451,7 @@ export function DocumentPreview({
   }
 
   return (
-    <div ref={stageRef} className="flex h-full min-h-0 flex-col gap-2 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
+    <div ref={stageRef} className="flex min-h-full flex-col gap-2 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
       <div ref={frameRef} className="relative flex min-h-0 flex-1 items-start justify-center">
         {pageWidth > 0 ? (
           <article
@@ -404,9 +462,14 @@ export function DocumentPreview({
             <div
               className="box-border h-full overflow-auto"
               style={pad}
-              data-spot={sectionIssues[0] ? sectionSpot(sectionIssues[0].section_index ?? 1) : undefined}
-              data-issue={sectionIssues[0]?.id}
+              data-spot={layoutIssue ? sectionSpot(layoutIssue.section_index ?? 1) : undefined}
+              data-issue={layoutIssue?.id}
             >
+              <MissingMarks
+                issues={missingOnPage.filter((issue) => markSlot(issue) === "top")}
+                selectedId={selectedIssueId}
+                onPickIssue={onPickIssue}
+              />
               {visible.map(({ block, from, to }, index) => {
                 if (block.kind === "table") {
                   return (
@@ -437,6 +500,11 @@ export function DocumentPreview({
                   />
                 );
               })}
+              <MissingMarks
+                issues={missingOnPage.filter((issue) => markSlot(issue) === "bottom")}
+                selectedId={selectedIssueId}
+                onPickIssue={onPickIssue}
+              />
             </div>
           </article>
         ) : null}

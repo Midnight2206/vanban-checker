@@ -31,7 +31,10 @@ function FixedSheet({ sheet }: { sheet: CompareSheet }) {
   );
 }
 
+export type CompareMode = "original" | "fixed" | "both";
+
 export function DocumentCompare({
+  mode,
   original,
   fixed,
   pending,
@@ -39,6 +42,7 @@ export function DocumentCompare({
   selectedIssueId,
   onPickIssue,
 }: {
+  mode: CompareMode;
   original: CompareSheet;
   fixed: CompareSheet | null;
   pending: boolean;
@@ -46,35 +50,38 @@ export function DocumentCompare({
   selectedIssueId: string | null;
   onPickIssue: (id: string) => void;
 }) {
-  const open = pending || fixed != null;
+  const showOriginal = mode !== "fixed";
+  const sideBySide = mode === "both" && (pending || fixed != null);
   return (
-    <div className={open ? "compare compare-open" : "compare"}>
-      <section className="compare-sheet" data-sheet="original" aria-label={open ? "Trang gốc" : undefined}>
-        {open ? <h2 className="compare-label">Trang gốc</h2> : null}
-        <div className="compare-frame">
-          <DocumentPreview
-            preview={original.preview}
-            issues={original.issues}
-            pages={original.pages}
-            sections={original.sections}
-            selectedIssueId={selectedIssueId}
-            onPickIssue={onPickIssue}
-            controlsLabel={open ? "Trang gốc" : undefined}
-          />
-        </div>
-      </section>
-      {fixed ? (
-        <section className="compare-sheet" data-sheet="fixed" aria-label="Trang đã sửa">
-          <h2 className="compare-label">Trang đã sửa</h2>
+    <div className={sideBySide ? "compare compare-open" : "compare"}>
+      {showOriginal ? (
+        <section className="compare-sheet" data-sheet="original" aria-label={sideBySide ? "Bản gốc" : undefined}>
+          {sideBySide ? <h2 className="compare-label">Bản gốc</h2> : null}
+          <div className="compare-frame">
+            <DocumentPreview
+              preview={original.preview}
+              issues={original.issues}
+              pages={original.pages}
+              sections={original.sections}
+              selectedIssueId={selectedIssueId}
+              onPickIssue={onPickIssue}
+              controlsLabel={sideBySide ? "Bản gốc" : undefined}
+            />
+          </div>
+        </section>
+      ) : null}
+      {mode !== "original" && fixed ? (
+        <section className="compare-sheet" data-sheet="fixed" aria-label="Sau chuẩn hóa">
+          {sideBySide ? <h2 className="compare-label">Sau chuẩn hóa</h2> : null}
           <div className="compare-frame">
             <FixedSheet key={revision} sheet={fixed} />
           </div>
         </section>
       ) : null}
-      {pending && !fixed ? (
-        <section className="compare-sheet" data-sheet="fixed" aria-label="Trang đã sửa">
-          <h2 className="compare-label">Trang đã sửa</h2>
-          <p className="text-sm leading-snug text-muted-foreground">Đang xem…</p>
+      {mode !== "original" && pending && !fixed ? (
+        <section className="compare-sheet" data-sheet="fixed" aria-label="Sau chuẩn hóa">
+          {sideBySide ? <h2 className="compare-label">Sau chuẩn hóa</h2> : null}
+          <p className="text-sm leading-snug text-muted-foreground">Đang chuẩn hóa…</p>
         </section>
       ) : null}
     </div>
