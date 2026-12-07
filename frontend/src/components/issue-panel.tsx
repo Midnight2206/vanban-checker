@@ -1,6 +1,6 @@
 "use client";
 
-import { componentChecklist, groupIssues, type AnalysisResult, type IssueItem } from "@/lib/analysis";
+import { componentChecklist, groupIssues, issueListCopy, type AnalysisResult, type IssueItem } from "@/lib/analysis";
 
 export function IssuePanel({
   result,
@@ -71,10 +71,7 @@ function IssueRow({
   selected: boolean;
   onPick: (id: string) => void;
 }) {
-  const excerpt =
-    issue.current_value && issue.current_value !== issue.title && issue.current_value !== "Không có"
-      ? issue.current_value
-      : "";
+  const copy = issueListCopy(issue);
   return (
     <button
       type="button"
@@ -83,21 +80,18 @@ function IssueRow({
       onClick={() => onPick(issue.id)}
       className={`finding ${selected ? "spot-on" : ""}`}
     >
-      <span className="finding-code" title={issue.rule_id}>
-        {issue.rule_id}
-      </span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold leading-snug">
           <span className={`sev-dot ${issue.severity === "error" ? "is-error" : "is-warn"}`} aria-hidden />
           <span className="sr-only">{issue.severity === "error" ? "Lỗi. " : "Cảnh báo. "}</span>
-          {issue.title}
+          {copy.title}
         </span>
-        {issue.message !== issue.title ? (
-          <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{issue.message}</span>
+        {copy.message ? (
+          <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{copy.message}</span>
         ) : null}
-        {excerpt ? <span className="finding-excerpt mt-1 block">“{excerpt}”</span> : null}
-        {issue.expected_value ? <span className="finding-suggest mt-1 block">Đề xuất: {issue.expected_value}</span> : null}
-        <span className="mt-1 block text-xs leading-snug text-muted-foreground">{issue.location}</span>
+        {copy.excerpt ? <span className="finding-excerpt mt-1 block">“{copy.excerpt}”</span> : null}
+        {copy.suggestion ? <span className="finding-suggest mt-1 block">{copy.suggestion}</span> : null}
+        <span className="mt-1 block text-xs leading-snug text-muted-foreground">{copy.location}</span>
       </span>
     </button>
   );
