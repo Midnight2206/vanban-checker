@@ -401,18 +401,18 @@ def test_line_spacing_fix_does_not_insert_a_page_field():
     assert after.paragraphs[0].paragraph_format.line_spacing == standard.line_spacing_default
 
 
-def test_bqp_does_not_inherit_nd30_page_numbers():
-    """Breaks if the 183 pack is given khoản 7, relabeled 68, or stamped with a header number."""
-    standard = get_standard("bqp_183_2020")
-    assert standard.id == "bqp_183_2020"
+def test_tt68_does_not_inherit_nd30_page_numbers():
+    """Breaks if TT 68 is given NĐ 30 khoản 7 or the fixer stamps a header number onto it."""
+    standard = get_standard("bqp_tt68_2023")
+    assert standard.id == "bqp_tt68_2023"
     assert standard.page_number is None
-    assert "183/2020" in standard.reference
-    assert "68/2023" not in standard.reference
+    assert "68/2023" in standard.reference
+    assert "183/2020" not in standard.reference
     doc = Document()
     _a4(doc)
     _two_pages(doc)
     raw = _save(doc)
-    issues, _, _ = _page_issues(raw, "bqp_183_2020")
+    issues, _, _ = _page_issues(raw, "bqp_tt68_2023")
     assert issues == []
     fixed = fix_docx_bytes(raw, standard)
     after = Document(BytesIO(fixed))

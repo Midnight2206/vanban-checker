@@ -213,12 +213,12 @@ def test_nd30_line_spacing_quotes_single_through_one_and_a_half():
     assert standard.line_spacing_reference == _LINE_SPACING_REFERENCE
 
 
-def test_bqp_line_spacing_keeps_the_183_reference():
-    """Breaks if the military pack is relabeled 68 or given the NĐ 30 line-spacing clause."""
-    standard = get_standard("bqp_183_2020")
-    assert standard.id == "bqp_183_2020"
-    assert "183/2020" in standard.reference
-    assert "68/2023" not in standard.reference
+def test_bqp_line_spacing_cites_tt68_not_the_nd30_clause():
+    """Breaks if the military pack drops TT 68 or is given the NĐ 30 line-spacing clause."""
+    standard = get_standard("bqp_tt68_2023")
+    assert standard.id == "bqp_tt68_2023"
+    assert "68/2023" in standard.reference
+    assert "183/2020" not in standard.reference
     assert standard.line_spacing_reference == ""
     assert (standard.line_spacing_min, standard.line_spacing_max, standard.line_spacing_default) == (1.0, 1.5, 1.15)
     doc = Document()
