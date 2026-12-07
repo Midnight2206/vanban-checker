@@ -479,8 +479,8 @@ def test_unreadable_table_cell_does_not_report_components_missing(monkeypatch):
 
 
 def test_military_standard_does_not_inherit_nd30_component_rules():
-    """Breaks if Thông tư 183 silently receives NĐ 30 component measurements."""
-    military = get_standard("bqp_183_2020")
+    """Breaks if Thông tư 68 silently receives NĐ 30 component measurements."""
+    military = get_standard("bqp_tt68_2023")
     assert military.required_components == ()
     assert military.document_symbol_prefix is None
     assert military.recipients_label is None
