@@ -35,7 +35,7 @@ Code mới phải theo stack này. Phần đã có (engine kiểm tra .docx, UI 
 ## Sở thích của chủ dự án
 Rule luôn áp dụng: `.cursor/rules/owner-preferences.mdc`.
 
-- Task giao diện chỉ sửa lớp hiển thị. Không sửa logic nghiệp vụ, API hay backend trong task đó. Vai làm việc này là `frontend-engineer`. `ui-ux-agent` chỉ review, không sửa.
+- Task giao diện chỉ sửa lớp hiển thị. Không sửa logic nghiệp vụ, API hay backend trong task đó. `designer` chọn hướng nhìn và viết spec thiết kế ngắn. `frontend-engineer` sửa giao diện theo spec đó. `ui-ux-agent` chỉ review, không sửa.
 - Giao diện đơn giản, gọn. Không thêm đoạn văn giải thích. Chỉ hiện chữ khi là lỗi, trạng thái rỗng, hoặc cảnh báo quan trọng.
 - Làm mobile-first. Không làm vỡ bố cục desktop.
 - Không commit `.env`, token, hay secret. `.gitignore` đã chặn `.env` và `.env.*`, và vẫn giữ `.env.example`.
@@ -45,9 +45,11 @@ Skill nằm ở `.agents/skills/` (khoảng 53 skill; nguồn trong `.agents/SOU
 
 Agent dùng chung trên máy Khánh nằm ở `~/.cursor/agents/` (`~/.grok/agents` là symlink tới đó). Bản trong `.cursor/agents/` của repo là bản sao cho Cloud Agents. `.grok/agents` trong repo là symlink tới `.cursor/agents/`, nên không có bản agent thứ hai trong repo. Sửa nguồn ở `~/.cursor/agents/` rồi chạy `scripts/sync-user-agents.sh`. Script chỉ copy từ home sang repo và tự chèn dòng comment HTML; khi copy file mới sang home thì bỏ dòng comment đó. Trên desktop, bản trong repo thắng bản tài khoản khi trùng tên, nên hai bản phải giống nhau sau mỗi lần sync. Môi trường không có `~/.cursor/agents/` thì sửa bản repo, rồi copy sang home và chạy script khi có máy đó. Gọi skill theo tên, hoặc `/ten-skill`.
 
-Không tạo thêm bản của vai đã có: `code-reviewer`, `test-engineer`, `security-auditor`, `implementer`, `explorer`, `ui-ux-agent`, `verifier`.
+Không tạo thêm bản của vai đã có: `code-reviewer`, `test-engineer`, `security-auditor`, `implementer`, `explorer`, `ui-ux-agent`, `verifier`, `designer`.
 
 Pipeline: **plan → implement → code review → test → security review → release notes**.
+
+Việc giao diện, theo thứ tự: **designer → frontend-engineer → code-reviewer → ui-ux-agent → verifier**.
 
 Vai trò:
 | Vai trò | Làm gì | Skill / subagent |
@@ -55,7 +57,8 @@ Vai trò:
 | Orchestrator (agent chính) | Giữ ngữ cảnh, chia việc, quyết định, không tự viết nhiều code | `using-superpowers`, `subagent-driven-development`, `dispatching-parallel-agents` |
 | Planner | Làm rõ yêu cầu, viết spec và plan. Không triển khai | subagent `planner`. Skill `brainstorming`, `spec-driven-development`, `writing-plans`. Repo lớn thì gọi `explorer` trước |
 | Implementer | Làm đúng 1 task logic hoặc backend, test trước, chỉ sửa file được giao | subagent `implementer` |
-| Frontend engineer | Chỉ sửa giao diện. Không đụng logic nghiệp vụ, API, backend | subagent `frontend-engineer`. Skill `mobile-first`, `ui-ux-pro-max` |
+| Designer | Hướng nhìn và spec thiết kế ngắn. Không sửa mã ứng dụng | subagent `designer`. Skill `frontend-design`, `ui-ux-pro-max`, `web-design-guidelines`, `accessibility-compliance` |
+| Frontend engineer | Chỉ sửa giao diện theo spec của designer. Không đụng logic nghiệp vụ, API, backend | subagent `frontend-engineer`. Skill `mobile-first`, `ui-ux-pro-max` |
 | Devops / phát hành | CI, Docker, Compose, ghi chú phát hành. Không đổi hành vi ứng dụng | subagent `devops`. Skill `ci-cd-and-automation`, `deployment-patterns`, `shipping-and-launch` |
 | Code review | Review diff độc lập, không phải agent vừa viết task | subagent `code-reviewer` |
 | Test review | Review độ phủ và test biên, không viết thay TDD | subagent `test-engineer` |
@@ -66,12 +69,12 @@ Vai trò:
 ### Cách Khánh giao việc
 1. Nói kết quả cần có, phạm vi, và file hoặc vùng được phép sửa.
 2. Việc không nhỏ: planner viết spec vào `docs/specs/` và plan vào `docs/plans/` trước khi code. Mỗi task khai báo "files được phép sửa".
-3. Orchestrator giao đường dẫn spec/plan và task ID, không kể lại hội thoại. Logic và backend giao `implementer`. Giao diện giao `frontend-engineer`. CI, Docker, ghi chú phát hành giao `devops`.
+3. Orchestrator giao đường dẫn spec/plan và task ID, không kể lại hội thoại. Logic và backend giao `implementer`. Giao diện giao `designer` rồi `frontend-engineer`. CI, Docker, ghi chú phát hành giao `devops`.
 4. Xong implement thì theo pipeline bên dưới. Không merge khi Khánh chưa đồng ý.
 
 ### Pipeline
 1. **Plan.** Planner (và `explorer` nếu repo cần khảo sát). Không code trong bước này.
-2. **Implement.** Đúng một vai, đúng file được phép. Test trước, code sau (red → green → refactor) khi task đụng hành vi đã có test. Task độc lập chạy song song trên worktree hoặc nhánh riêng. Task giao nhau về file chạy tuần tự.
+2. **Implement.** Đúng một vai, đúng file được phép. Test trước, code sau (red → green → refactor) khi task đụng hành vi đã có test. Task độc lập chạy song song trên worktree hoặc nhánh riêng. Task giao nhau về file chạy tuần tự. Việc giao diện: `designer` chốt hướng nhìn và spec ngắn trước; `frontend-engineer` chỉ sửa lớp hiển thị theo spec đó.
 3. **Code review.** `code-reviewer`, không phải agent vừa viết. Chỉ Critical và Important chặn; Minor ghi lại. Tối đa 3 vòng review-sửa, quá thì dừng và hỏi Khánh. Diff đụng mã giao diện thì `code-reviewer` đọc `web-design-guidelines`, và `ui-ux-agent` review trước `verifier` theo thứ tự `web-design-guidelines`, `accessibility-compliance`, rồi `ui-ux-pro-max`. Không đọc `frontend-design`.
 4. **Test.** `test-engineer` review độ phủ và test biên, không viết thay TDD. Task đụng giao diện web local thì đọc skill `webapp-testing`: mở trang thật, chụp màn hình, đọc console. Sau đó `verifier` chạy lệnh ở mục "Check trước khi merge".
 5. **Security review.** `security-auditor` khi diff đụng upload, secret, CORS, dữ liệu người dùng, SQL, hoặc lệnh hệ thống. Diff thường không có bề mặt đó thì code-reviewer ghi là không cần gọi thêm.
@@ -89,7 +92,7 @@ Một việc xong khi tất cả mục dưới đây đúng:
 - Đúng spec hoặc plan, và chỉ sửa file task cho phép.
 - Hành vi ứng dụng ngoài phạm vi task giữ nguyên. Fixer vẫn chỉ đổi định dạng, không đổi chữ.
 - Đã đi hết pipeline: plan (nếu việc không nhỏ), implement, code review, test review, security review khi có bề mặt nhạy cảm, ghi chú phát hành.
-- Diff giao diện đã có `ui-ux-agent`. Task giao diện không sửa logic nghiệp vụ.
+- Diff giao diện đã đi `designer` → `frontend-engineer` → `code-reviewer` → `ui-ux-agent` → `verifier`. Task giao diện không sửa logic nghiệp vụ.
 - `verifier` đã chạy và dán output: pytest backend xanh, `npx tsc --noEmit` xanh, `npm run build` xanh.
 - CI của pull request xanh.
 - Không có `.env`, token, secret, hay nội dung văn bản thật của người dùng trong commit hoặc log.
@@ -114,7 +117,7 @@ Một việc xong khi tất cả mục dưới đây đúng:
 - Mọi diff mã: `code-reviewer`.
 - Diff có test hoặc đổi hành vi: `test-engineer`, rồi `verifier` chạy pytest, tsc và build.
 - Upload, secret, CORS, dữ liệu người dùng, SQL, lệnh hệ thống: thêm `security-auditor`.
-- Layout, chữ, màu, responsive, accessibility: thêm `ui-ux-agent`. Người sửa giao diện là `frontend-engineer`, không phải `ui-ux-agent`.
+- Layout, chữ, màu, responsive, accessibility: `designer` rồi `frontend-engineer`, sau đó `code-reviewer`, `ui-ux-agent`, và `verifier`. Người sửa giao diện là `frontend-engineer`. `designer` không sửa mã. `ui-ux-agent` không sửa mã.
 
 Quy tắc chung:
 - Test trước, code sau (red → green → refactor). Task chưa có test chạy qua thì chưa xong khi task đó đụng hành vi đã có test.
