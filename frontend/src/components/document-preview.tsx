@@ -90,13 +90,78 @@ function rangeMarks(plain: string, issues: SpotIssue[]): RangeMark[] {
   return marks;
 }
 
+const CSS_PX_PER_MM = 96 / 25.4;
+const DEFAULT_TAB_TWIP = 720;
+
 function runStyle(run: DocRun): React.CSSProperties {
+  const size = run.sizePt && run.sizePt >= 8 && run.sizePt <= 72 ? `${run.sizePt}pt` : undefined;
   return {
-    fontWeight: run.bold ? 700 : undefined,
-    fontStyle: run.italic ? "italic" : undefined,
-    fontSize: run.sizePt && run.sizePt >= 8 && run.sizePt <= 72 ? `${run.sizePt}pt` : undefined,
+    fontWeight: run.bold ? 700 : 400,
+    fontStyle: run.italic ? "italic" : "normal",
+    textDecoration: run.underline ? "underline" : "none",
+    fontSize: size,
     fontFamily: run.font ? `"${run.font}", "Times New Roman", "Liberation Serif", serif` : undefined,
   };
+}
+
+let measureCanvas: HTMLCanvasElement | null = null;
+
+function textWidthPx(text: string, run: DocRun, fallbackSize: number | null, fallbackFont: string | null): number {
+  const size = run.sizePt && run.sizePt >= 8 && run.sizePt <= 72 ? run.sizePt : (fallbackSize ?? 14);
+  if (typeof document === "undefined") return text.length * size * 0.45;
+  if (!measureCanvas) measureCanvas = document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) return text.length * size * 0.45;
+  const family = run.font ?? fallbackFont ?? "Times New Roman";
+  ctx.font = `${run.italic ? "italic" : "normal"} ${run.bold ? 700 : 400} ${size}pt "${family}", "Liberation Serif", serif`;
+  return ctx.measureText(text).width;
+}
+
+function tabWidthsPx(block: DocParagraph, contentWidthPx: number, fontTick: number): number[] {
+  if (fontTick < 0) return [];
+  const stops = block.tabs
+    .filter((tab) => tab.posTwip > 0)
+    .map((tab) => ({ pos: tab.posTwip / 15, align: tab.align }))
+    .sort((a, b) => a.pos - b.pos);
+  const lastCustom = stops.length > 0 ? stops[stops.length - 1].pos : 0;
+  const step = DEFAULT_TAB_TWIP / 15;
+  const limit = Math.max(contentWidthPx, lastCustom) + step;
+  for (let pos = step; pos < limit; pos += step) {
+    if (pos > lastCustom + 0.5) stops.push({ pos, align: "left" });
+  }
+  const widths = block.runs.map(() => 0);
+  const nextLine = block.indentLeftMm * CSS_PX_PER_MM;
+  let x = (block.indentLeftMm + block.textIndentMm) * CSS_PX_PER_MM;
+  const widthOf = (run: DocRun) => (run.kind === "text" ? textWidthPx(run.text, run, block.sizePt, block.font) : 0);
+  for (let index = 0; index < block.runs.length; index += 1) {
+    const run = block.runs[index];
+    if (run.kind === "break") {
+      x = nextLine;
+      continue;
+    }
+    if (run.kind !== "tab") {
+      x += widthOf(run);
+      continue;
+    }
+    let following = 0;
+    for (let next = index + 1; next < block.runs.length; next += 1) {
+      if (block.runs[next].kind === "tab" || block.runs[next].kind === "break") break;
+      following += widthOf(block.runs[next]);
+    }
+    const stop = stops.find((item) => item.pos > x + 0.75);
+    if (!stop) {
+      widths[index] = 24;
+      x += 24;
+      continue;
+    }
+    let target = stop.pos;
+    if (stop.align === "right") target = stop.pos - following;
+    else if (stop.align === "center") target = stop.pos - following / 2;
+    const gap = Math.max(0, target - x);
+    widths[index] = gap;
+    x += gap;
+  }
+  return widths;
 }
 
 function MarkedText({
@@ -107,6 +172,7 @@ function MarkedText({
   selectedId,
   interactive,
   spot,
+  tabWidth,
 }: {
   run: DocRun;
   plainStart: number;
@@ -115,10 +181,11 @@ function MarkedText({
   selectedId: string | null;
   interactive: boolean;
   spot: string;
+  tabWidth: number;
 }) {
   if (run.kind === "tab") {
     const covered = marks.some((mark) => mark.start <= plainStart && mark.end > plainStart);
-    return <span className={`inline-block w-8 ${covered ? "mark-error" : ""}`} />;
+    return <span className={`doc-tab ${covered ? "mark-error" : ""}`} style={{ width: Math.max(0, tabWidth) }} />;
   }
   if (run.kind === "break") return <br />;
   const plainEnd = plainStart + run.text.length;
@@ -195,21 +262,42 @@ function MissingMarks({
   );
 }
 
+function paragraphBox(block: DocParagraph): React.CSSProperties {
+  const textSize = block.runs.find((run) => run.kind === "text" && run.sizePt)?.sizePt ?? block.sizePt;
+  return {
+    textAlign: block.align,
+    textJustify: block.align === "justify" ? "inter-word" : undefined,
+    paddingTop: block.spaceBeforePt ? `${block.spaceBeforePt}pt` : 0,
+    paddingBottom: block.spaceAfterPt ? `${block.spaceAfterPt}pt` : 0,
+    marginLeft: block.indentLeftMm ? `${block.indentLeftMm}mm` : 0,
+    marginRight: block.indentRightMm ? `${block.indentRightMm}mm` : 0,
+    textIndent: block.textIndentMm ? `${block.textIndentMm}mm` : 0,
+    lineHeight: block.lineHeight ?? "normal",
+    fontSize: textSize && textSize >= 8 && textSize <= 72 ? `${textSize}pt` : undefined,
+    fontFamily: block.font ? `"${block.font}", "Times New Roman", "Liberation Serif", serif` : undefined,
+  };
+}
+
 function ParagraphView({
   block,
   issues,
   selectedId,
   onPickIssue,
+  contentWidthPx,
+  fontTick,
 }: {
   block: DocParagraph;
   issues: SpotIssue[];
   selectedId: string | null;
   onPickIssue: (id: string) => void;
+  contentWidthPx: number;
+  fontTick: number;
 }) {
   const whole = wholeMark(issues);
   const marks = rangeMarks(block.plain, issues);
-  const location = paragraphSpot(block.index);
+  const location = block.index > 0 ? paragraphSpot(block.index) : "";
   const wholeIssue = issues.find((issue) => issue.start == null || issue.end == null);
+  const tabs = tabWidthsPx(block, contentWidthPx, fontTick);
   let cursor = 0;
   const hasRanges = marks.length > 0;
   const body = block.runs.map((run, index) => {
@@ -223,13 +311,21 @@ function ParagraphView({
         marks={marks}
         onPickIssue={onPickIssue}
         selectedId={selectedId}
-        interactive={hasRanges || !whole}
+        interactive={Boolean(location) && (hasRanges || !whole)}
         spot={location}
+        tabWidth={tabs[index] ?? 0}
       />
     );
   });
-  const content = body.length > 0 ? body : "\u00a0";
-  const style = { textAlign: block.align, fontSize: block.heading ? "1.25rem" : undefined };
+  const text = body.length > 0 ? body : "\u00a0";
+  const content = block.borderBottomPt ? (
+    <span className="doc-rule" style={{ borderBottomWidth: `${block.borderBottomPt}pt` }}>
+      {text}
+    </span>
+  ) : (
+    text
+  );
+  const style = paragraphBox(block);
   if (whole && wholeIssue && !hasRanges) {
     const selected = selectedId === wholeIssue.id;
     return (
@@ -239,7 +335,7 @@ function ParagraphView({
         data-issue={wholeIssue.id}
         aria-pressed={selected}
         aria-label={`${location}. ${issues.map((issue) => issue.title).join(". ")}`}
-        className={`doc-p ${block.heading ? "font-semibold" : ""} ${whole === "error" ? "mark-error" : "mark-warning"} ${selected ? "spot-on" : ""}`}
+        className={`doc-p ${whole === "error" ? "mark-error" : "mark-warning"} ${selected ? "spot-on" : ""}`}
         style={style}
         onClick={() => onPickIssue(wholeIssue.id)}
       >
@@ -248,7 +344,7 @@ function ParagraphView({
     );
   }
   return (
-    <p className={`doc-p ${block.heading ? "font-semibold" : ""}`} style={style} data-paragraph={block.index}>
+    <p className="doc-p" style={style} data-paragraph={block.index > 0 ? block.index : undefined}>
       {content}
     </p>
   );
@@ -293,6 +389,11 @@ function paragraphWindow(
   next: WordPage | null,
 ): { from: number; to: number } | null {
   const length = block.plain.length;
+  if (length === 0) {
+    const startsHere = page.paragraph_index === block.index && page.start === 0;
+    const nextClaims = Boolean(next && comparePos(next.paragraph_index, next.start, block.index, 0) <= 0);
+    return startsHere && !nextClaims ? { from: 0, to: 0 } : null;
+  }
   if (next && comparePos(next.paragraph_index, next.start, block.index, 0) <= 0) return null;
   if (comparePos(page.paragraph_index, page.start, block.index, length) >= 0) return null;
   const from = comparePos(page.paragraph_index, page.start, block.index, 0) > 0 ? page.start : 0;
@@ -352,7 +453,31 @@ export function DocumentPreview({
 
   const pageWidth = useMemo(() => fitA4Width(frame.width, frame.height), [frame.height, frame.width]);
 
-  const wordPages = pages.length > 0 ? pages : [{ page: 1, paragraph_index: 1, start: 0, section_index: 1 }];
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => {
+    const fonts = document.fonts;
+    let cancel = false;
+    const refresh = () => {
+      if (!cancel) setFontTick((value) => value + 1);
+    };
+    fonts.ready.then(refresh).catch(() => undefined);
+    fonts.addEventListener("loadingdone", refresh);
+    return () => {
+      cancel = true;
+      fonts.removeEventListener("loadingdone", refresh);
+    };
+  }, []);
+
+  const localPages: WordPage[] =
+    preview.pageStarts.length > 0
+      ? preview.pageStarts.map((item, index) => ({
+          page: index + 1,
+          paragraph_index: item.paragraphIndex,
+          start: item.start,
+          section_index: item.sectionIndex,
+        }))
+      : [{ page: 1, paragraph_index: 1, start: 0, section_index: 1 }];
+  const wordPages = pages.length > 0 ? pages : localPages;
   const pageCount = wordPages.length;
   const safePage = Math.min(page, pageCount - 1);
   const current = wordPages[safePage];
@@ -420,13 +545,20 @@ export function DocumentPreview({
   }
 
   const layout = sections.find((item) => item.section_index === current.section_index) ?? sections[0];
+  const localSection =
+    preview.sections.find((item) => item.sectionIndex === current.section_index) ??
+    preview.sections[preview.sections.length - 1];
   const margins = {
-    top: layout?.top_mm ?? DEFAULT_MARGINS.top,
-    right: layout?.right_mm ?? DEFAULT_MARGINS.right,
-    bottom: layout?.bottom_mm ?? DEFAULT_MARGINS.bottom,
-    left: layout?.left_mm ?? DEFAULT_MARGINS.left,
+    top: layout?.top_mm ?? localSection?.topMm ?? DEFAULT_MARGINS.top,
+    right: layout?.right_mm ?? localSection?.rightMm ?? DEFAULT_MARGINS.right,
+    bottom: layout?.bottom_mm ?? localSection?.bottomMm ?? DEFAULT_MARGINS.bottom,
+    left: layout?.left_mm ?? localSection?.leftMm ?? DEFAULT_MARGINS.left,
   };
-  const scale = pageWidth > 0 ? pageWidth / A4_WIDTH_MM : 0;
+  const pageMmW = layout?.width_mm ?? localSection?.widthMm ?? A4_WIDTH_MM;
+  const pageMmH = layout?.height_mm ?? localSection?.heightMm ?? A4_HEIGHT_MM;
+  const naturalPx = (pageMmW * 96) / 25.4;
+  const pageZoom = pageWidth > 0 && naturalPx > 0 ? pageWidth / naturalPx : 1;
+  const contentWidthPx = Math.max(20, pageMmW - margins.left - margins.right) * CSS_PX_PER_MM;
   const sectionIssues = issues.filter(
     (issue) => issue.paragraph_index == null && issue.section_index != null && issue.section_index === current.section_index,
   );
@@ -440,23 +572,36 @@ export function DocumentPreview({
     const slot = markSlot(issue);
     return slot === "top" ? safePage === 0 : safePage === pageCount - 1;
   });
-  const pad = {
-    paddingTop: margins.top * scale,
-    paddingRight: margins.right * scale,
-    paddingBottom: margins.bottom * scale,
-    paddingLeft: margins.left * scale,
-  };
   const visible: { block: DocParagraph | DocTable; from: number; to: number }[] = [];
-  let previousOnPage = current.paragraph_index === 1 && current.start === 0;
-  for (const block of preview.blocks) {
+  let prevParagraph: DocParagraph | null = null;
+  let prevFullyOnPage = false;
+  for (let index = 0; index < preview.blocks.length; index += 1) {
+    const block = preview.blocks[index];
     if (block.kind === "page-break") continue;
     if (block.kind === "table") {
-      if (previousOnPage) visible.push({ block, from: 0, to: 0 });
+      let next: DocParagraph | null = null;
+      for (let cursor = index + 1; cursor < preview.blocks.length; cursor += 1) {
+        const candidate = preview.blocks[cursor];
+        if (candidate.kind === "paragraph") {
+          next = candidate;
+          break;
+        }
+      }
+      const nextWindow = next ? paragraphWindow(next, current, nextPage) : null;
+      const nextStartsHere = Boolean(nextWindow && nextWindow.from === 0);
+      const breakBeforeNext = Boolean(nextPage && next && nextPage.paragraph_index === next.index && nextPage.start === 0);
+      let show = false;
+      if (!prevParagraph) show = next ? nextStartsHere : safePage === 0;
+      else if (breakBeforeNext) show = nextStartsHere;
+      else if (nextStartsHere) show = true;
+      else show = prevFullyOnPage;
+      if (show) visible.push({ block, from: 0, to: 0 });
       continue;
     }
     const window = paragraphWindow(block, current, nextPage);
-    previousOnPage = window != null && window.to >= block.plain.length;
-    if (window) visible.push({ block, from: window.from, to: window.to });
+    prevParagraph = block;
+    prevFullyOnPage = window != null && window.to >= block.plain.length;
+    if (window && !block.pageBreakOnly) visible.push({ block, from: window.from, to: window.to });
   }
 
   return (
@@ -466,11 +611,20 @@ export function DocumentPreview({
           <article
             key={safePage}
             className={`a4-page ${sectionMark === "error" ? "paper-error" : ""} ${reduced.current || !turn ? "" : turn === "next" ? "page-turn-next" : "page-turn-prev"}`}
-            style={{ width: pageWidth, height: pageWidth * (A4_HEIGHT_MM / A4_WIDTH_MM) }}
+            style={{ width: pageWidth, height: pageWidth * (pageMmH / pageMmW) }}
           >
             <div
-              className="box-border h-full overflow-auto"
-              style={pad}
+              className="a4-sheet"
+              style={{
+                width: `${pageMmW}mm`,
+                minHeight: `${pageMmH}mm`,
+                boxSizing: "border-box",
+                paddingTop: `${margins.top}mm`,
+                paddingRight: `${margins.right}mm`,
+                paddingBottom: `${margins.bottom}mm`,
+                paddingLeft: `${margins.left}mm`,
+                zoom: pageZoom,
+              }}
               data-spot={layoutIssue ? sectionSpot(layoutIssue.section_index ?? 1) : undefined}
               data-issue={layoutIssue?.id}
             >
@@ -481,14 +635,49 @@ export function DocumentPreview({
               />
               {visible.map(({ block, from, to }, index) => {
                 if (block.kind === "table") {
+                  const totalMm = block.rows.reduce((max, row) => {
+                    const rowMm = row.reduce((sum, cell) => sum + (cell.widthMm ?? 0), 0);
+                    return Math.max(max, rowMm);
+                  }, 0);
+                  const contentMm = Math.max(1, pageMmW - margins.left - margins.right);
+                  const tableWidth = block.widthMm != null && block.widthMm < contentMm - 1 ? `${block.widthMm}mm` : "100%";
                   return (
-                    <table key={`t-${index}`} className="doc-table">
+                    <table key={`t-${index}`} className="doc-table" style={{ width: tableWidth }}>
                       <tbody>
                         {block.rows.map((row, rowIndex) => (
                           <tr key={rowIndex}>
-                            {row.map((cell, cellIndex) => (
-                              <td key={cellIndex}>{cell}</td>
-                            ))}
+                            {row.map((cell, cellIndex) => {
+                              const cellPx = cell.widthMm && totalMm > 0 ? contentWidthPx * (cell.widthMm / totalMm) : contentWidthPx;
+                              const border = (on: boolean) => (on ? "0.5pt solid #1a1a1a" : undefined);
+                              return (
+                                <td
+                                  key={cellIndex}
+                                  colSpan={cell.colspan > 1 ? cell.colspan : undefined}
+                                  rowSpan={cell.rowspan > 1 ? cell.rowspan : undefined}
+                                  style={{
+                                    width: totalMm > 0 && cell.widthMm ? `${(cell.widthMm / totalMm) * 100}%` : undefined,
+                                    verticalAlign: cell.vAlign,
+                                    borderTop: border(cell.borders.top),
+                                    borderRight: border(cell.borders.right),
+                                    borderBottom: border(cell.borders.bottom),
+                                    borderLeft: border(cell.borders.left),
+                                    padding: `${cell.padTopMm}mm ${cell.padRightMm}mm ${cell.padBottomMm}mm ${cell.padLeftMm}mm`,
+                                  }}
+                                >
+                                  {cell.paragraphs.map((paragraph, paragraphIndex) => (
+                                    <ParagraphView
+                                      key={paragraphIndex}
+                                      block={paragraph}
+                                      issues={[]}
+                                      selectedId={selectedIssueId}
+                                      onPickIssue={onPickIssue}
+                                      contentWidthPx={cellPx}
+                                      fontTick={fontTick}
+                                    />
+                                  ))}
+                                </td>
+                              );
+                            })}
                           </tr>
                         ))}
                       </tbody>
@@ -499,13 +688,24 @@ export function DocumentPreview({
                   const same = issue.paragraph_index === block.index || issue.location === paragraphSpot(block.index);
                   return same ? [shiftIssue(issue, from, to)].filter((item): item is SpotIssue => item != null) : [];
                 });
+                const continued = from > 0;
+                const openEnded = to < block.plain.length;
                 return (
                   <ParagraphView
                     key={`${block.index}-${from}`}
-                    block={{ ...block, runs: clipRuns(block.runs, from, to), plain: block.plain.slice(from, to) }}
+                    block={{
+                      ...block,
+                      runs: clipRuns(block.runs, from, to),
+                      plain: block.plain.slice(from, to),
+                      textIndentMm: continued ? 0 : block.textIndentMm,
+                      spaceBeforePt: continued ? 0 : block.spaceBeforePt,
+                      spaceAfterPt: openEnded ? 0 : block.spaceAfterPt,
+                    }}
                     issues={related}
                     selectedId={selectedIssueId}
                     onPickIssue={onPickIssue}
+                    contentWidthPx={contentWidthPx}
+                    fontTick={fontTick}
                   />
                 );
               })}

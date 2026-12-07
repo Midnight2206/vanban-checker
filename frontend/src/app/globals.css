@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Liberation Serif";
+  src: url("/fonts/LiberationSerif-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Liberation Serif";
+  src: url("/fonts/LiberationSerif-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Liberation Serif";
+  src: url("/fonts/LiberationSerif-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Liberation Serif";
+  src: url("/fonts/LiberationSerif-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root,
 [data-mode="light"] {
   color-scheme: light;
@@ -465,14 +497,24 @@
     width: 100%;
     margin: 0;
     border: 0;
-    padding: 0.12rem 0.35rem;
+    padding: 0;
     background: transparent;
     color: inherit;
     font: inherit;
     line-height: inherit;
     text-align: inherit;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  .doc-rule {
+    display: block;
+    border: 0 solid #1a1a1a;
+    padding-bottom: 1pt;
+  }
+
+  .doc-tab {
+    display: inline-block;
   }
 
   button.doc-p {
@@ -496,16 +538,19 @@
   }
 
   .doc-table {
-    width: 100%;
-    margin: 0.5rem 0;
+    margin: 0;
     border-collapse: collapse;
-    font-size: 0.95rem;
+    border-spacing: 0;
+    font-size: inherit;
+    line-height: inherit;
+    table-layout: fixed;
   }
 
   .doc-table td {
-    border: var(--border-width) solid var(--border);
-    padding: 0.25rem 0.4rem;
+    border: 0;
+    padding: 0;
     vertical-align: top;
+    box-sizing: border-box;
   }
 
   .doc-mark {
@@ -532,12 +577,21 @@
 
   .a4-page {
     flex: none;
+    box-sizing: border-box;
+    overflow: auto;
     background: var(--card);
     color: var(--card-foreground);
     border: var(--border-width) solid var(--border);
     font-family: "Times New Roman", "Liberation Serif", "Nimbus Roman", serif;
-    font-size: 1.0625rem;
-    line-height: 1.45;
+    font-size: 14pt;
+    line-height: normal;
+  }
+
+  .a4-sheet {
+    background: var(--card);
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
   }
 
   .page-controls {
