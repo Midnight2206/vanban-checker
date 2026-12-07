@@ -255,7 +255,7 @@ Mặt trận, QĐ 207/QĐ-MTTW-BTT ngày 29/8/2025, thay QĐ 2260/2018:
 - Tên cơ quan ban hành cỡ 14, đậm, kẻ dưới dài bằng dòng chữ (Điều 18 khoản 2.2).
 - Tên loại cỡ 15–16 (Điều 18 khoản 5.3).
 - Số đánh theo nhiệm kỳ và theo loại, con số in đậm (Điều 18 khoản 3).
-- Số trang ở lề dưới (Điều 17 khoản 5). Cỡ chữ số trang chưa chọn.
+- Số trang ở lề dưới (Điều 17 khoản 5). Cỡ 13 hoặc 14 đều đạt.
 - Ký hiệu riêng theo Phụ lục V, gồm QĐi, không dùng QyĐ của NĐ 30.
 - Quyền hạn TM., KT., TL. không đậm. Nơi nhận: nhãn 12 nghiêng đậm, danh sách 11.
 
@@ -268,11 +268,21 @@ Mặt trận, QĐ 207/QĐ-MTTW-BTT ngày 29/8/2025, thay QĐ 2260/2018:
 - Dấu bản sao giấy 80×50 mm.
 - Ký hiệu đã nêu: QĐ (cả quyết định và quy định), CT, CTr, TT, TTr.
 
-**Chưa chọn, không ghi một số vào module:** cỡ số ký hiệu QĐ 207 là 13 hay 14; cỡ số trang 13–14 hay 14; cỡ khối liên hệ 11–12 hay 11; ký hiệu TB và CL của HD 05. Test phải chứng minh các luật đó không phát một cỡ kỳ vọng.
+**QĐ 207, quyết định của Khánh ngày 07/12/2026:** nhận cả hai giá trị. Kiểm tra không báo lỗi nếu trường khớp lời văn hoặc khớp Phụ lục III.
+
+| Trường | Lời văn | Phụ lục III | Hợp được chấp nhận | Fixer đặt khi không khớp bên nào |
+|---|---|---|---|---|
+| Cỡ số, ký hiệu | Điều 18 khoản 3.3: 13 | 14 | 13 hoặc 14 | 14 |
+| Cỡ số trang | Điều 17 khoản 5: 13–14 | 14 | 13 hoặc 14 | 14 |
+| Cỡ khối liên hệ | Điều 18 khoản 13: 11–12 | 11 | 11 hoặc 12 | 11 |
+
+Fixer không đổi trường đã khớp một trong hai nguồn. Không trộn giá trị khác Phụ lục III vào chỗ phải sửa. Luật này viết để lần triển khai P1 sau dùng; PR tài liệu không code.
+
+**HD 05:** ký hiệu TB và CL để trống. Không điền Thông báo, Tuyên bố, Cương lĩnh hay Chiến lược.
 
 **Đoàn:** Hướng dẫn 29-HD/TWĐTN-VP vẫn chưa có bản gốc. Không điền số.
 
-**Xong khi:** test so từng hằng số đã chốt với câu trích trong spec; bốn mục mở không bị khóa một giá trị; không có module Đoàn; pytest đạt.
+**Xong khi:** test một cỡ 13 và một cỡ 14 của số ký hiệu đều không lỗi; cỡ 12 thì lỗi và fixer đặt 14; cỡ liên hệ 12 không lỗi, cỡ 10 thì fixer đặt 11; TB và CL không có trong module; không có module Đoàn; pytest đạt.
 
 ### Task P1-2: Cảnh báo hiệu lực
 
@@ -332,7 +342,7 @@ Mặt trận, QĐ 207/QĐ-MTTW-BTT ngày 29/8/2025, thay QĐ 2260/2018:
 
 **Xong khi:** mở mẫu chạy cùng `runAnalyze`; không có bài hướng dẫn; tệp mẫu không phải văn bản thật. Khánh đã chốt mức chữ này.
 
-Song song được: P1-2, P1-4, P1-7 sau P0. P1-1 làm được cho Mặt trận và Đảng; Đoàn và bốn mục chưa chọn không có số. P1-5 sau vai đoạn. P1-6 sau P1-5, cuối P1. P1-3 tách dán chữ và PDF: dán chữ không chờ thư viện. P0-4 không làm trong PR tài liệu.
+Song song được: P1-2, P1-4, P1-7 sau P0. P1-1 làm được cho Mặt trận và Đảng; Đoàn chưa có số; TB và CL của HD 05 để trống. P1-5 sau vai đoạn. P1-6 sau P1-5, cuối P1. P1-3 tách dán chữ và PDF: dán chữ không chờ thư viện. P0-4 không làm trong PR tài liệu.
 
 ## Sau P1 — từ điển của dự án
 
@@ -365,7 +375,7 @@ Lý do dừng và câu cần hỏi nằm ở spec, mục P2.
 
 - P0 vẫn năm task. P0-4 giờ là di chuyển sang Thông tư 68, cổng bằng bản gốc, không còn là quyết định mở.
 - Giãn dòng, số trang, vai đoạn, xem song song, giới hạn bảng có test hoặc bước verifier.
-- P1-1 có số cho QĐ 207 và HD 05. Đoàn và bốn chỗ lệch không được gán giá trị. P0-4 vẫn là PR code khác.
+- P1-1 có số cho QĐ 207 và HD 05. Ba cỡ lệch của QĐ 207 nhận cả hai nguồn; fixer sau này chỉ sửa chỗ không khớp về giá trị Phụ lục III. TB và CL để trống. P0-4 vẫn là PR code khác.
 - Chính tả vẫn sau P1. Hồ sơ khách là P1-5, đăng nhập là P1-6.
 - Tên `classify_paragraphs`, `ParagraphRole`, `line_spacing`, `page_number`, `unparsed_region`, `input_kind`, `bqp_68_2023`, `agency_profiles` dùng thống nhất giữa spec và plan.
 - Plan không chứa thân hàm phân loại và không chứa JSON quy tắc.
@@ -378,4 +388,4 @@ Lý do dừng và câu cần hỏi nằm ở spec, mục P2.
 4. Hồ sơ người đăng nhập trên server; khách dùng IndexedDB; import chỉ khi bấm. Cuối P1.
 5. Văn bản mẫu và một dòng trạng thái rỗng. Không bài hướng dẫn.
 
-Chưa chọn: cỡ số ký hiệu, số trang và khối liên hệ của QĐ 207 khi lời văn lệch Phụ lục III; ký hiệu TB và CL của HD 05.
+Đã chốt thêm 07/12/2026: QĐ 207 nhận cả cỡ lời văn và cỡ Phụ lục III cho số ký hiệu, số trang và khối liên hệ. Vẫn để trống: ký hiệu TB và CL của HD 05.
