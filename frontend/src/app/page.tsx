@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Download } from "lucide-react";
+import { DocumentPreview } from "@/components/document-preview";
+import { readDocxPreview, type DocPreview } from "@/lib/read-docx";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 const countFormat = new Intl.NumberFormat("vi-VN");
@@ -84,7 +86,13 @@ export default function HomePage() {
   const [fixing, setFixing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [preview, setPreview] = useState<DocPreview | null>(null);
+  const [previewState, setPreviewState] = useState<"idle" | "reading" | "ready" | "error">("idle");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusTarget, setFocusTarget] = useState<"spot" | "issue" | null>(null);
   const standardRef = useRef(standardId);
+  const docPaneRef = useRef<HTMLDivElement>(null);
+  const issuePaneRef = useRef<HTMLDivElement>(null);
   standardRef.current = standardId;
 
   useEffect(() => {
@@ -104,6 +112,8 @@ export default function HomePage() {
     setAnalyzing(true);
     setErrorMsg("");
     setResult(null);
+    setSelectedId(null);
+    setFocusTarget(null);
     try {
       const form = new FormData();
       form.append("file", targetFile);
@@ -148,6 +158,66 @@ export default function HomePage() {
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, []);
+
+  useEffect(() => {
+    if (!file) {
+      setPreview(null);
+      setPreviewState("idle");
+      return;
+    }
+    let cancel = false;
+    setPreviewState("reading");
+    file
+      .arrayBuffer()
+      .then((buffer) => readDocxPreview(buffer))
+      .then((doc) => {
+        if (cancel) return;
+        setPreview(doc);
+        setPreviewState("ready");
+      })
+      .catch(() => {
+        if (cancel) return;
+        setPreview(null);
+        setPreviewState("error");
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [file]);
+
+  useEffect(() => {
+    if (!selectedId || !focusTarget || !result) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
+    if (focusTarget === "spot") {
+      const issue = result.issues.find((item) => item.id === selectedId);
+      const spot = issue
+        ? docPaneRef.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(issue.location)}"]`)
+        : null;
+      spot?.scrollIntoView({ block: "center", behavior });
+      spot?.focus({ preventScroll: true });
+      return;
+    }
+    const row = issuePaneRef.current?.querySelector<HTMLElement>(`[data-issue="${CSS.escape(selectedId)}"]`);
+    row?.scrollIntoView({ block: "nearest", behavior });
+    row?.focus({ preventScroll: true });
+  }, [focusTarget, result, selectedId]);
+
+  function chooseIssue(id: string) {
+    setSelectedId(id);
+    setFocusTarget("spot");
+  }
+
+  function chooseSpot(location: string) {
+    if (!result) return;
+    const pool = result.issues.filter((issue) => issue.location === location);
+    if (pool.length === 0) return;
+    const current = pool.findIndex((issue) => issue.id === selectedId);
+    const next = pool[(current + 1) % pool.length];
+    if (!filteredIssues.some((issue) => issue.id === next.id)) setCategory("all");
+    setSelectedId(next.id);
+    setFocusTarget("issue");
+  }
 
   function acceptFile(picked: File | null) {
     if (!picked) return;
@@ -210,6 +280,8 @@ export default function HomePage() {
     });
   }
 
+  const selectedLocation = result?.issues.find((issue) => issue.id === selectedId)?.location ?? null;
+
   const liveStatus = analyzing
     ? "Đang kiểm tra…"
     : result
@@ -218,254 +290,264 @@ export default function HomePage() {
         : `${countFormat.format(result.summary.errors)} lỗi, ${countFormat.format(result.summary.warnings)} cảnh báo`
       : "";
 
+  const fileField = (
+    <div className="grid gap-1.5">
+      <label htmlFor="tep-docx" className="text-sm font-medium leading-snug text-foreground">
+        Tệp .docx
+      </label>
+      <div
+        className={`relative min-h-11 ${dragOver ? "sheet border-primary" : "sheet"}`}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          setDragOver(true);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+          setDragOver(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragOver(false);
+          acceptFile(firstFile(event.dataTransfer.files));
+        }}
+      >
+        <input
+          id="tep-docx"
+          name="file"
+          type="file"
+          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          aria-describedby="tep-trang-thai"
+          className="absolute inset-0 z-10 cursor-pointer opacity-0"
+          onChange={(e) => {
+            const picked = e.target.files?.[0] ?? null;
+            e.target.value = "";
+            acceptFile(picked);
+          }}
+        />
+        <div className="pointer-events-none flex min-h-11 items-center justify-between gap-3 px-3">
+          <p id="tep-trang-thai" className="min-w-0 truncate text-sm leading-snug text-foreground">
+            {file ? file.name : "Chưa có tệp"}
+          </p>
+          <span className="shrink-0 text-sm font-medium text-primary">Chọn tệp</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const standardField = (
+    <div className="grid gap-1.5">
+      <label htmlFor="quy-chuan" className="text-sm font-medium leading-snug text-foreground">
+        Quy chuẩn
+      </label>
+      <select
+        id="quy-chuan"
+        name="standard_id"
+        autoComplete="off"
+        value={standardId}
+        onChange={(e) => {
+          const next = e.target.value;
+          setStandardId(next);
+          if (file) void runAnalyze(file, next);
+        }}
+        className="select-field"
+      >
+        {standards.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.short_name} — {s.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
-    <main id="noi-dung" className="page-shell">
-      <h1 className="text-balance text-[1.75rem] font-semibold leading-snug text-foreground lg:text-[2rem]">
-        Kiểm tra thể thức
-      </h1>
+    <main
+      id="noi-dung"
+      className={`page-shell ${file ? "lg:flex lg:h-[calc(100dvh-4.25rem)] lg:flex-col lg:overflow-hidden" : ""}`}
+    >
       <p className="sr-only" aria-live="polite">
         {liveStatus}
       </p>
 
-      <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-8">
-        <div className="grid min-w-0 gap-4 lg:sticky lg:top-20">
-          <div className="grid gap-1.5">
-            <label htmlFor="quy-chuan" className="text-sm font-medium leading-snug text-foreground">
-              Quy chuẩn
-            </label>
-            <select
-              id="quy-chuan"
-              name="standard_id"
-              autoComplete="off"
-              value={standardId}
-              onChange={(e) => {
-                const next = e.target.value;
-                setStandardId(next);
-                if (file) void runAnalyze(file, next);
-              }}
-              className="select-field"
-            >
-              {standards.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.short_name} — {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid gap-1.5">
-            <label htmlFor="tep-docx" className="text-sm font-medium leading-snug text-foreground">
-              Tệp .docx
-            </label>
-            <div
-              className={`relative min-h-24 ${dragOver ? "sheet border-primary" : "sheet"}`}
-              onDragEnter={(event) => {
-                event.preventDefault();
-                setDragOver(true);
-              }}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragOver(true);
-              }}
-              onDragLeave={(event) => {
-                if (event.currentTarget.contains(event.relatedTarget as Node)) return;
-                setDragOver(false);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragOver(false);
-                acceptFile(firstFile(event.dataTransfer.files));
-              }}
-            >
-              <input
-                id="tep-docx"
-                name="file"
-                type="file"
-                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                aria-describedby="tep-trang-thai"
-                className="absolute inset-0 z-10 cursor-pointer opacity-0"
-                onChange={(e) => {
-                  const picked = e.target.files?.[0] ?? null;
-                  e.target.value = "";
-                  acceptFile(picked);
-                }}
-              />
-              <div className="pointer-events-none flex min-h-24 items-center justify-between gap-3 px-3 py-3">
-                <p id="tep-trang-thai" className="min-w-0 truncate text-sm leading-snug text-foreground">
-                  {file ? file.name : "Chưa có tệp"}
+      {file ? (
+        <>
+          <div className="desk-bar">
+            <div className="min-w-0">
+              <h1 className="text-balance text-xl font-semibold leading-snug">Kiểm tra thể thức</h1>
+              {result ? (
+                <p className="mt-1 flex flex-wrap gap-x-3 text-sm leading-snug">
+                  <span className={result.summary.errors > 0 ? "font-medium text-danger" : "font-medium text-success"}>
+                    {countFormat.format(result.summary.errors)} lỗi
+                  </span>
+                  <span>
+                    <span className="font-medium tabular-nums text-warning">{countFormat.format(result.summary.warnings)}</span> cảnh báo
+                  </span>
+                  <span>
+                    <span className="font-medium tabular-nums text-success">{countFormat.format(result.summary.auto_fixable)}</span> sửa được
+                  </span>
                 </p>
-                <span className="shrink-0 text-sm font-medium text-primary">Chọn tệp</span>
-              </div>
+              ) : null}
+            </div>
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+              {standardField}
+              {fileField}
+            </div>
+            <div className="min-w-0">
+              <p className="mb-1 text-sm leading-snug text-warning">Chỉ đổi định dạng, không đổi chữ.</p>
+              <button
+                type="button"
+                disabled={!result || result.summary.total_issues === 0 || fixing || selectedRules.size === 0}
+                onClick={() => void handleFixAndDownload()}
+                className="btn-primary lg:w-auto lg:min-w-44"
+              >
+                <Download className="h-4 w-4" aria-hidden />
+                {fixing ? "Đang sửa…" : "Sửa và tải về"}
+              </button>
             </div>
           </div>
-        </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          {errorMsg ? (
-            <div role="alert" className="sheet flex items-start gap-2 border-danger bg-danger-soft px-3 py-3 text-sm text-danger">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <p className="min-w-0 leading-snug">{errorMsg}</p>
+          <div className="workspace mt-4">
+            <div ref={docPaneRef} className="pane pane-doc">
+              {previewState === "reading" ? <p className="text-sm text-muted-foreground">Đang đọc…</p> : null}
+              {previewState === "error" ? (
+                <p role="alert" className="text-sm text-danger">
+                  Không đọc được nội dung tệp.
+                </p>
+              ) : null}
+              {preview ? (
+                <DocumentPreview
+                  preview={preview}
+                  issues={result?.issues ?? []}
+                  selectedLocation={selectedLocation}
+                  onPickLocation={chooseSpot}
+                />
+              ) : null}
             </div>
-          ) : null}
 
-          {analyzing ? (
-            <p className="sheet px-4 py-8 text-center text-sm text-muted-foreground" aria-hidden>
-              Đang kiểm tra…
-            </p>
-          ) : null}
-
-          {result ? (
-            result.summary.total_issues === 0 ? (
-              <div className="sheet flex items-start gap-3 px-4 py-5">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden />
-                <div className="min-w-0">
-                  <h2 className="text-base font-semibold leading-snug text-success">Đạt thể thức</h2>
-                  <p className="text-pretty text-sm leading-snug text-success">
-                    Không có lỗi theo {result.standard_name}.
-                  </p>
+            <div ref={issuePaneRef} className="pane pane-issues sheet">
+              {errorMsg ? (
+                <div role="alert" className="flex items-start gap-2 border-b border-danger bg-danger-soft px-3 py-3 text-sm text-danger">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  <p className="min-w-0 leading-snug">{errorMsg}</p>
                 </div>
-              </div>
-            ) : (
-              <section className="sheet min-w-0" aria-labelledby="ket-qua">
-                <div className="border-b border-border px-4 py-4">
-                  <h2 id="ket-qua" className="truncate text-sm font-medium leading-snug">
-                    {result.filename}
-                  </h2>
-                  <p className="truncate text-sm leading-snug text-muted-foreground">{result.standard_name}</p>
-                  <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-                    <p className="flex items-baseline gap-2">
-                      <span
-                        className={`text-5xl font-semibold tabular-nums leading-none ${
-                          result.summary.errors > 0 ? "text-danger" : "text-success"
-                        }`}
-                      >
-                        {countFormat.format(result.summary.errors)}
-                      </span>
-                      <span className="text-base font-medium leading-snug">lỗi</span>
-                    </p>
-                    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm leading-snug">
-                      <span>
-                        <span className="font-medium tabular-nums text-warning">
-                          {countFormat.format(result.summary.warnings)}
-                        </span>{" "}
-                        cảnh báo
-                      </span>
-                      <span>
-                        <span className="font-medium tabular-nums text-success">
-                          {countFormat.format(result.summary.auto_fixable)}
-                        </span>{" "}
-                        sửa được
-                      </span>
-                    </p>
+              ) : null}
+              {analyzing ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Đang kiểm tra…</p> : null}
+              {result && result.summary.total_issues === 0 ? (
+                <div className="flex items-start gap-3 px-4 py-5">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold leading-snug text-success">Đạt thể thức</h2>
+                    <p className="text-pretty text-sm leading-snug text-success">Không có lỗi theo {result.standard_name}.</p>
                   </div>
                 </div>
-
-                {uniqueFixableRules.length > 0 ? (
-                  <ul className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain border-b border-border px-4 py-3">
-                    {uniqueFixableRules.map(([ruleId, title]) => {
-                      const active = selectedRules.has(ruleId);
+              ) : null}
+              {result && result.summary.total_issues > 0 ? (
+                <>
+                  {uniqueFixableRules.length > 0 ? (
+                    <ul className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain border-b border-border px-3 py-3">
+                      {uniqueFixableRules.map(([ruleId, title]) => {
+                        const active = selectedRules.has(ruleId);
+                        return (
+                          <li key={ruleId} className="shrink-0">
+                            <label
+                              className={`hit inline-flex items-center gap-2 border px-3 text-sm leading-snug ${
+                                active ? "border-primary bg-primary-soft text-foreground" : "border-border bg-card text-foreground"
+                              }`}
+                            >
+                              <input type="checkbox" checked={active} onChange={() => toggleRule(ruleId)} />
+                              {title}
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                  <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-2">
+                    {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
+                      const active = category === key;
                       return (
-                        <li key={ruleId} className="shrink-0">
-                          <label
-                            className={`hit inline-flex items-center gap-2 whitespace-nowrap border px-3 text-sm leading-snug ${
-                              active
-                                ? "border-primary bg-primary-soft text-foreground"
-                                : "border-border bg-card text-foreground"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={active}
-                              onChange={() => toggleRule(ruleId)}
-                            />
-                            {title}
-                          </label>
-                        </li>
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setCategory(key)}
+                          className={`hit shrink-0 cursor-pointer border-b-2 bg-transparent px-3 text-sm font-medium leading-snug ${
+                            active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {label}
+                        </button>
                       );
                     })}
-                  </ul>
-                ) : null}
-
-                <div className="border-b border-border px-4 py-3">
-                  <p className="mb-2 text-sm leading-snug text-warning">Chỉ đổi định dạng, không đổi chữ.</p>
-                  <button
-                    type="button"
-                    disabled={fixing || selectedRules.size === 0}
-                    onClick={() => void handleFixAndDownload()}
-                    className="btn-primary lg:w-auto lg:min-w-56"
-                  >
-                    <Download className="h-4 w-4" aria-hidden />
-                    {fixing ? "Đang sửa…" : "Sửa và tải về"}
-                  </button>
-                </div>
-
-                <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-2">
-                  {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
-                    const active = category === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setCategory(key)}
-                        className={`hit shrink-0 cursor-pointer border-b-2 bg-transparent px-3 text-sm font-medium leading-snug transition-colors duration-150 ${
-                          active
-                            ? "border-foreground text-foreground"
-                            : "border-transparent text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {filteredIssues.length === 0 ? (
-                  <p className="px-4 py-6 text-sm leading-snug text-muted-foreground">Không có mục trong nhóm này.</p>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {filteredIssues.map((issue) => (
-                      <li key={issue.id} className="flex">
-                        <span
-                          className={`w-1 shrink-0 ${issue.severity === "error" ? "bg-danger" : "bg-warning"}`}
-                          aria-hidden
-                        />
-                        <article className="min-w-0 flex-1 px-4 py-3">
-                          <div className="flex items-start gap-2">
-                            {issue.severity === "error" ? (
-                              <AlertCircle className="mt-1 h-4 w-4 shrink-0 text-danger" aria-hidden />
-                            ) : (
-                              <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-warning" aria-hidden />
-                            )}
-                            <div className="min-w-0">
-                              <h3 className="text-pretty text-base font-semibold leading-snug">
-                                <span className="sr-only">{issue.severity === "error" ? "Lỗi. " : "Cảnh báo. "}</span>
-                                {issue.title}
-                              </h3>
-                              <p className="text-pretty text-sm leading-snug text-muted-foreground">{issue.message}</p>
-                              <p className="mt-1 text-sm leading-snug text-foreground">{issue.location}</p>
-                            </div>
-                          </div>
-                          <dl className="mt-3 grid gap-2 text-sm leading-snug sm:grid-cols-2">
-                            <div className="min-w-0">
-                              <dt className="text-muted-foreground">Hiện tại</dt>
-                              <dd className="break-words font-medium text-danger">{issue.current_value}</dd>
-                            </div>
-                            <div className="min-w-0">
-                              <dt className="text-muted-foreground">Chuẩn</dt>
-                              <dd className="break-words font-medium text-success">{issue.expected_value}</dd>
-                            </div>
-                          </dl>
-                        </article>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )
-          ) : null}
+                  </div>
+                  {filteredIssues.length === 0 ? (
+                    <p className="px-4 py-6 text-sm leading-snug text-muted-foreground">Không có mục trong nhóm này.</p>
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {filteredIssues.map((issue) => {
+                        const selected = selectedId === issue.id;
+                        return (
+                          <li key={issue.id}>
+                            <button
+                              type="button"
+                              data-issue={issue.id}
+                              aria-pressed={selected}
+                              onClick={() => chooseIssue(issue.id)}
+                              className={`flex w-full cursor-pointer gap-0 bg-transparent p-0 text-left text-foreground ${selected ? "spot-on" : ""}`}
+                            >
+                              <span
+                                className={`w-1 shrink-0 ${issue.severity === "error" ? "bg-danger" : "bg-warning"}`}
+                                aria-hidden
+                              />
+                              <span className="min-w-0 flex-1 px-3 py-3">
+                                <span className="flex items-start gap-2">
+                                  {issue.severity === "error" ? (
+                                    <AlertCircle className="mt-1 h-4 w-4 shrink-0 text-danger" aria-hidden />
+                                  ) : (
+                                    <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-warning" aria-hidden />
+                                  )}
+                                  <span className="min-w-0">
+                                    <span className="block text-pretty text-base font-semibold leading-snug">
+                                      <span className="sr-only">{issue.severity === "error" ? "Lỗi. " : "Cảnh báo. "}</span>
+                                      {issue.title}
+                                    </span>
+                                    <span className="block text-pretty text-sm leading-snug text-muted-foreground">{issue.message}</span>
+                                    <span className="mt-1 block text-sm leading-snug">{issue.location}</span>
+                                  </span>
+                                </span>
+                                <span className="mt-3 grid gap-2 text-sm leading-snug sm:grid-cols-2">
+                                  <span className="min-w-0">
+                                    <span className="block text-muted-foreground">Hiện tại</span>
+                                    <span className="block break-words font-medium text-danger">{issue.current_value}</span>
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="block text-muted-foreground">Chuẩn</span>
+                                    <span className="block break-words font-medium text-success">{issue.expected_value}</span>
+                                  </span>
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </>
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="mx-auto mt-6 grid w-full max-w-3xl gap-4">
+          <h1 className="text-balance text-[1.75rem] font-semibold leading-snug lg:text-[2rem]">Kiểm tra thể thức</h1>
+          {standardField}
+          {fileField}
         </div>
-      </div>
+      )}
     </main>
   );
 }
