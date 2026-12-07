@@ -28,6 +28,10 @@ interface IssueItem {
   expected_value: string;
   reference: string;
   auto_fixable: boolean;
+  paragraph_index: number | null;
+  section_index: number | null;
+  start: number | null;
+  end: number | null;
 }
 
 interface AnalysisResult {
@@ -192,7 +196,8 @@ export default function HomePage() {
     if (focusTarget === "spot") {
       const issue = result.issues.find((item) => item.id === selectedId);
       const spot = issue
-        ? docPaneRef.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(issue.location)}"]`)
+        ? docPaneRef.current?.querySelector<HTMLElement>(`[data-issue="${CSS.escape(issue.id)}"]`) ??
+          docPaneRef.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(issue.location)}"]`)
         : null;
       spot?.scrollIntoView({ block: "center", behavior });
       spot?.focus({ preventScroll: true });
@@ -206,17 +211,6 @@ export default function HomePage() {
   function chooseIssue(id: string) {
     setSelectedId(id);
     setFocusTarget("spot");
-  }
-
-  function chooseSpot(location: string) {
-    if (!result) return;
-    const pool = result.issues.filter((issue) => issue.location === location);
-    if (pool.length === 0) return;
-    const current = pool.findIndex((issue) => issue.id === selectedId);
-    const next = pool[(current + 1) % pool.length];
-    if (!filteredIssues.some((issue) => issue.id === next.id)) setCategory("all");
-    setSelectedId(next.id);
-    setFocusTarget("issue");
   }
 
   function acceptFile(picked: File | null) {
@@ -280,7 +274,11 @@ export default function HomePage() {
     });
   }
 
-  const selectedLocation = result?.issues.find((issue) => issue.id === selectedId)?.location ?? null;
+  function chooseFromDocument(id: string) {
+    if (result && !filteredIssues.some((issue) => issue.id === id)) setCategory("all");
+    setSelectedId(id);
+    setFocusTarget("issue");
+  }
 
   const liveStatus = analyzing
     ? "Đang kiểm tra…"
@@ -422,8 +420,8 @@ export default function HomePage() {
                 <DocumentPreview
                   preview={preview}
                   issues={result?.issues ?? []}
-                  selectedLocation={selectedLocation}
-                  onPickLocation={chooseSpot}
+                  selectedIssueId={selectedId}
+                  onPickIssue={chooseFromDocument}
                 />
               ) : null}
             </div>

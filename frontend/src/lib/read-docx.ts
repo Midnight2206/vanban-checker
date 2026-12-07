@@ -1,4 +1,5 @@
 export interface DocRun {
+  kind: "text" | "tab" | "break";
   text: string;
   bold: boolean;
   italic: boolean;
@@ -13,6 +14,12 @@ export interface DocParagraph {
   align: "left" | "center" | "right" | "justify";
   heading: boolean;
   runs: DocRun[];
+  plain: string;
+}
+
+export interface DocPageBreak {
+  kind: "page-break";
+  sectionIndex: number;
 }
 
 export interface DocTable {
@@ -21,12 +28,22 @@ export interface DocTable {
   rows: string[][];
 }
 
-export type DocBlock = DocParagraph | DocTable;
+export type DocBlock = DocParagraph | DocTable | DocPageBreak;
+
+export interface DocMarginsMm {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
 
 export interface DocPreview {
   blocks: DocBlock[];
   sectionCount: number;
+  marginsMm: DocMarginsMm;
 }
+
+const DEFAULT_MARGINS: DocMarginsMm = { top: 20, right: 15, bottom: 20, left: 30 };
 
 const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -88,36 +105,45 @@ function child(el: Element, local: string): Element | null {
   return null;
 }
 
-function readRun(el: Element): DocRun | null {
+function readPieces(el: Element): DocRun[] {
   const props = child(el, "rPr");
   const fonts = props ? child(props, "rFonts") : null;
   const size = props ? child(props, "sz") : null;
-  const bold = props ? child(props, "b") : null;
-  const italic = props ? child(props, "i") : null;
+  const boldEl = props ? child(props, "b") : null;
+  const italicEl = props ? child(props, "i") : null;
   const sizeVal = size ? Number(attr(size, "val")) : NaN;
-  let text = "";
-  for (const node of Array.from(el.children)) {
-    if (node.localName === "t") text += node.textContent ?? "";
-    else if (node.localName === "tab") text += "\t";
-    else if (node.localName === "br" || node.localName === "cr") text += "\n";
-  }
-  if (!text) return null;
-  const font = fonts ? attr(fonts, "ascii") || attr(fonts, "hAnsi") : null;
-  return {
-    text,
-    bold: Boolean(bold) && attr(bold as Element, "val") !== "0",
-    italic: Boolean(italic) && attr(italic as Element, "val") !== "0",
+  const fontName = fonts ? attr(fonts, "ascii") || attr(fonts, "hAnsi") : null;
+  const style = {
+    bold: Boolean(boldEl) && attr(boldEl as Element, "val") !== "0",
+    italic: Boolean(italicEl) && attr(italicEl as Element, "val") !== "0",
     sizePt: Number.isFinite(sizeVal) ? sizeVal / 2 : null,
-    font: font && /^[\p{L}\p{N} ._-]+$/u.test(font) ? font : null,
+    font: fontName && /^[\p{L}\p{N} ._-]+$/u.test(fontName) ? fontName : null,
   };
+  const pieces: DocRun[] = [];
+  for (const node of Array.from(el.children)) {
+    if (node.localName === "t") {
+      const text = node.textContent ?? "";
+      if (text) pieces.push({ kind: "text", text, ...style });
+    } else if (node.localName === "tab" || node.localName === "ptab") {
+      pieces.push({ kind: "tab", text: "\t", ...style });
+    } else if (node.localName === "noBreakHyphen") {
+      pieces.push({ kind: "text", text: "-", ...style });
+    } else if (node.localName === "cr" || (node.localName === "br" && attr(node, "type") !== "page")) {
+      pieces.push({ kind: "break", text: "\n", ...style });
+    }
+  }
+  return pieces;
 }
 
-function collectRuns(paragraph: Element): DocRun[] {
+function collectRuns(paragraph: Element): { runs: DocRun[]; pageBreak: boolean } {
   const runs: DocRun[] = [];
+  let pageBreak = false;
   const visit = (el: Element) => {
     if (el.localName === "r") {
-      const run = readRun(el);
-      if (run) runs.push(run);
+      if (Array.from(el.children).some((node) => node.localName === "br" && attr(node, "type") === "page")) {
+        pageBreak = true;
+      }
+      runs.push(...readPieces(el));
       return;
     }
     if (el.localName === "hyperlink" || el.localName === "ins" || el.localName === "smartTag") {
@@ -125,7 +151,7 @@ function collectRuns(paragraph: Element): DocRun[] {
     }
   };
   for (const item of Array.from(paragraph.children)) visit(item);
-  return runs;
+  return { runs, pageBreak };
 }
 
 function readAlign(paragraph: Element): DocParagraph["align"] {
@@ -150,6 +176,25 @@ function endsSection(paragraph: Element): boolean {
   return Boolean(props && child(props, "sectPr"));
 }
 
+function readMargins(doc: Document): DocMarginsMm {
+  const sects = Array.from(doc.getElementsByTagNameNS(W_NS, "sectPr"));
+  const sect = sects[sects.length - 1];
+  if (!sect) return DEFAULT_MARGINS;
+  const mar = Array.from(sect.children).find((item) => item.localName === "pgMar");
+  if (!mar) return DEFAULT_MARGINS;
+  const mm = (local: string, fallback: number) => {
+    const raw = attr(mar, local);
+    const value = raw ? Number(raw) : NaN;
+    return Number.isFinite(value) ? (value / 1440) * 25.4 : fallback;
+  };
+  return {
+    top: mm("top", DEFAULT_MARGINS.top),
+    right: mm("right", DEFAULT_MARGINS.right),
+    bottom: mm("bottom", DEFAULT_MARGINS.bottom),
+    left: mm("left", DEFAULT_MARGINS.left),
+  };
+}
+
 function tableRows(table: Element): string[][] {
   const rows: string[][] = [];
   for (const row of Array.from(table.children)) {
@@ -167,27 +212,31 @@ function tableRows(table: Element): string[][] {
 export function parseDocumentXml(xml: string): DocPreview {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   const body = doc.getElementsByTagNameNS(W_NS, "body")[0] ?? doc.getElementsByTagName("w:body")[0];
-  if (!body) return { blocks: [], sectionCount: 1 };
+  if (!body) return { blocks: [], sectionCount: 1, marginsMm: DEFAULT_MARGINS };
   const blocks: DocBlock[] = [];
   let sectionIndex = 1;
   let paragraphIndex = 0;
   for (const node of Array.from(body.children)) {
     if (node.localName === "p") {
       paragraphIndex += 1;
+      const collected = collectRuns(node);
+      const plain = collected.runs.map((run) => run.text).join("");
       blocks.push({
         kind: "paragraph",
         index: paragraphIndex,
         sectionIndex,
         align: readAlign(node),
         heading: isHeading(node),
-        runs: collectRuns(node),
+        runs: collected.runs,
+        plain,
       });
+      if (collected.pageBreak) blocks.push({ kind: "page-break", sectionIndex });
       if (endsSection(node)) sectionIndex += 1;
     } else if (node.localName === "tbl") {
       blocks.push({ kind: "table", sectionIndex, rows: tableRows(node) });
     }
   }
-  return { blocks, sectionCount: Math.max(1, sectionIndex) };
+  return { blocks, sectionCount: Math.max(1, sectionIndex), marginsMm: readMargins(doc) };
 }
 
 export async function readDocxPreview(buffer: ArrayBuffer): Promise<DocPreview> {
