@@ -14,11 +14,11 @@
 
 - Desktop trước. Trang A4 theo `w:lastRenderedPageBreak` và `w:br w:type="page"`. Không chia trang bằng LibreOffice.
 - Tô vàng cảnh báo, đỏ lỗi, đúng `start`/`end`. Cả đoạn khi offset null.
-- Fixer không thêm cách đổi chữ. Giữ `date_format`, `extra_whitespace`, `national_motto` chỉ khi người dùng chọn. Chính tả chỉ khi duyệt từng chỗ và đã có nguồn từ điển.
+- Fixer không thêm cách đổi chữ. Giữ `date_format`, `extra_whitespace`, `national_motto` chỉ khi người dùng chọn. Chính tả, sau P1, chỉ khi người dùng duyệt từng chỗ và từ nằm trong danh sách của repo.
 - Không gửi chữ văn bản cho AI bên thứ ba. Không log nội dung tệp, không lưu tệp lâu dài.
-- Thông số nằm trong `backend/app/standards/`, có trích dẫn, có test. Không hard-code trong engine.
-- Next.js không dùng Prisma và không nối PostgreSQL. Không thêm thư viện khi task chưa được phép.
-- Không sửa `backend/app/standards/bqp.py` cho đến khi Khánh chọn thông tư.
+- Thông số nằm trong `backend/app/standards/`, có trích dẫn, có test. Không hard-code trong engine. Số của Thông tư 68 và của ba bộ P1 chỉ ghi từ bản gốc, không từ nguồn thứ cấp, không bịa số điều.
+- Next.js không dùng Prisma và không nối PostgreSQL. Postgres chỉ qua FastAPI ở task đăng nhập cuối P1. Không thêm thư viện khi task chưa được phép.
+- `bqp.py` chỉ sửa trong task P0-4, và chỉ khi bản Thông tư 68 gốc có trong gói việc. Không đổi nhãn thành 68 nếu số vẫn là số đang ghi cho 183.
 - Không chép mã, JSON, từ điển, hay câu chữ của Văn bản Pro.
 - Code và commit tiếng Anh. Một task một commit trên nhánh `feat/...` hoặc `fix/...`, không commit thẳng `main`.
 - PR tài liệu này không triển khai các task dưới.
@@ -31,11 +31,11 @@ Năm tình huống spec chưa giao cho một test riêng, gắn vào task ghi b�
 - Tệp chỉ có bảng bị báo "Đạt thể thức". Kỳ vọng một cảnh báo `unparsed_region`, không sửa chữ trong bảng. Test ở task P0-1.
 - Fixer giãn dòng hoặc số trang đổi `run.text`. Kỳ vọng câu thân y nguyên. Test ở task P0-2 và P0-3.
 - "Xem bản sửa" analyze lại bằng quy chuẩn khác với tờ gốc. Kỳ vọng cùng `standard_id`. Kiểm ở task P0-5.
-- Ô chính tả bị nút tải về nuốt vì `auto_fixable`. Kỳ vọng `spelling` không auto và không nằm trong form `rules` của nút định dạng. Test ở task P1-3.
+- Ô chính tả bị nút tải về nuốt vì `auto_fixable`. Kỳ vọng `spelling` không auto và không nằm trong form `rules` của nút định dạng. Test ở task sau P1.
 
 ## P0
 
-Làm tuần tự P0-1 → P0-2 → P0-3 vì cùng `analyzer.py` và `fixer.py`. P0-4 không có mã. P0-5 chờ spec một trang của designer; khung hai tờ không cần chờ P0-2.
+Làm tuần tự P0-1 → P0-2 → P0-3 vì cùng `analyzer.py` và `fixer.py`. Ba task đó không sửa `bqp.py`. P0-4 là di chuyển sang Thông tư 68, không chặn ba task trên, và dừng nếu chưa có bản gốc. P0-5 chờ spec một trang của designer; khung hai tờ không cần chờ P0-2.
 
 ### Task P0-1: Vai đoạn và thành phần NĐ 30
 
@@ -165,15 +165,41 @@ Ghi vào test giá trị lấy từ hằng số chuẩn sau khi hằng số đã
 
 **Xong khi:** ba tình huống test đúng, tờ A4 chưa cần hiện dòng số.
 
-### Task P0-4: Thông tư BQP
+### Task P0-4: Thay bộ quân sự bằng Thông tư 68/2023/TT-BQP
 
-**Owner:** Khánh quyết định. Planner đã ghi ở spec. Không giao implementer.
+**Owner:** implementer. Sau đó test-engineer. Khánh đã chọn thay 183 bằng 68. Task này không chạy trong PR tài liệu.
 
-**Files được phép sửa:** không có.
+**Files:**
 
-- [ ] Dừng. Không mở `bqp.py`. Không thêm id `bqp_68_2023`.
+- Sửa: `backend/app/standards/bqp.py`
+- Sửa: `backend/app/standards/__init__.py`
+- Sửa: `frontend/src/app/page.tsx` (chỉ `FALLBACK_STANDARDS`)
+- Sửa: `AGENTS.md` (câu mở đầu)
+- Tạo: `backend/tests/test_standards_bqp.py`
+- Không sửa trong P0-1, P0-2, P0-3
 
-**Xong khi:** một trong ba phương án ở cuối plan được ghi vào spec bởi người được Khánh bảo. Việc đó không thuộc PR tài liệu hiện tại.
+**Interfaces:**
+
+- Consumes: `get_standard`, `BQP_STANDARD`.
+- Produces: id `bqp_68_2023`. Id `bqp_183_2020` làm `get_standard` ném lỗi để API trả 400. Không alias.
+
+- [ ] **Step 1: Dừng nếu chưa có bản Thông tư 68 gốc trong gói việc.** Không commit đổi tên. Không chép số từ bài tóm tắt.
+
+- [ ] **Step 2: Viết test đỏ**
+
+`get_standard("bqp_183_2020")` báo không tìm thấy. `get_standard("bqp_68_2023")` trả chuẩn có `reference` chứa `68/2023/TT-BQP`. Một test HTTP analyze với id cũ nhận 400.
+
+- [ ] **Step 3: Với từng trường đang có trong `bqp.py`, đối chiếu bản gốc**
+
+Khổ 210×297 và dung sai 2 mm; bốn lề (min, max, mặc định); phông; cỡ thân 14/14/14; giãn dòng 1.0–1.5 mặc định 1.15; khoảng sau 6 pt; thụt 10–12.7 mm mặc định 12.7 mm; câu mô tả 14 pt; quốc hiệu và tiêu ngữ đang lấy mặc định `DocumentStandard` vì file không ghi đè. Trường nào bản gốc không nói thì không để trong module như thể là quy định của 68. Số điều chỉ ghi khi bản gốc có số đó. Luật thành phần P0 trên bộ này cùng chờ bản gốc, không copy vị trí NĐ 30.
+
+- [ ] **Step 4: Đổi id, tên, fallback, câu trong AGENTS.md.** Giữ comment rằng 183 không còn là chuẩn của app. Chưa ghi 183 vào bảng hiệu lực trừ khi bản gốc có câu thay thế và task sau thêm dòng đó.
+
+- [ ] **Step 5: `cd backend && python3 -m pytest -q` PASS, rồi `cd frontend && npx tsc --noEmit` PASS**
+
+- [ ] **Step 6: Commit** `feat: cite TT 68/2023 for the military standard`
+
+**Xong khi:** API không còn phục vụ id 183; mọi số còn lại có trích dẫn từ bản gốc; không có số điều bịa.
 
 ### Task P0-5: Xem song song
 
@@ -217,13 +243,13 @@ Mỗi task dưới đây bắt đầu bằng test đỏ rồi mới mã, cùng k
 
 ### Task P1-1: Ba bộ quy chuẩn
 
-**Owner:** implementer sau khi Khánh xác nhận ba văn bản ở mục quyết định. Frontend-engineer chỉ sửa `FALLBACK_STANDARDS`.
+**Owner:** implementer sau khi bản gốc của ba văn bản nằm trong gói việc. Frontend-engineer chỉ sửa `FALLBACK_STANDARDS`.
 
 **Files:** `backend/app/standards/base.py`, `dang_hd05.py`, `mat_tran_qd207.py`, `doan_hd29.py`, `__init__.py`, `backend/tests/test_standards_packs.py`, `frontend/src/app/page.tsx`.
 
-**Xong khi:** hàm `inherit` sao chép NĐ 30 rồi ghi đè; mỗi số ghi đè có trích dẫn và một assert; bộ Đảng và bộ Đoàn không báo thiếu quốc hiệu nhà nước; `GET /api/standards` trả ba id mới; select vẫn hiện hai bộ cũ khi API tắt nhờ fallback đã cập nhật.
+Văn bản đã chốt: Hướng dẫn 05-HD/VPTW, Quyết định 207/QĐ-MTTW-BTT, Hướng dẫn 29-HD/TWĐTN-VP. Thông số, ngày, câu tiêu đề: để trống. Không điền từ nguồn thứ cấp.
 
-Không điền số mm/pt trong plan này. Người triển khai đọc văn bản gốc lúc làm.
+**Xong khi:** hàm `inherit` sao chép NĐ 30 rồi ghi đè; chưa có bản gốc thì không merge số; khi có bản, mỗi số ghi đè có trích dẫn từ file đó và một assert; số không ghi đè bằng NĐ 30; `GET /api/standards` trả ba id mới; select vẫn hiện các bộ đã phát hành khi API tắt nhờ fallback đã cập nhật.
 
 ### Task P1-2: Cảnh báo hiệu lực
 
@@ -233,15 +259,7 @@ Không điền số mm/pt trong plan này. Người triển khai đọc văn b�
 
 **Xong khi:** bảng rỗng thì không issue; một dòng fixture tạo một cảnh báo đúng span; `fix_docx_bytes` không đổi câu đó; `auto_fixable` false. Dòng sản phẩm chỉ khi đã đối chiếu điều khoản trên bản gốc.
 
-### Task P1-3: Chính tả có duyệt
-
-**Owner:** implementer. Danh sách từ: chờ nguồn ở mục quyết định.
-
-**Files:** `backend/app/standards/spelling.py`, `backend/app/engine/analyzer.py`, `backend/app/engine/fixer.py`, `backend/app/main.py`, `backend/tests/test_spelling.py`, `frontend/src/app/page.tsx`.
-
-**Xong khi:** từ điển phát hành rỗng nếu chưa có nguồn; test dùng cặp từ fixture chứng minh duyệt một chỗ thì chỗ kia giữ nguyên; form `rules` của nút định dạng không chứa `spelling`; không gửi danh sách thay thế thì không đổi chữ.
-
-### Task P1-4: PDF và dán chữ
+### Task P1-3: PDF và dán chữ
 
 **Owner:** implementer. Security-auditor trước khi thêm dòng vào `requirements.txt`. Frontend-engineer cho ô dán chữ.
 
@@ -249,7 +267,7 @@ Không điền số mm/pt trong plan này. Người triển khai đọc văn b�
 
 **Xong khi:** clipboard còn file thì đường cũ; `pasted_text` và file cùng lúc thì 400; dán câu có ngày sai thì lỗi ngày, không lỗi lề, response có `input_kind=paste`; PDF chưa có thư viện đã duyệt thì chưa có endpoint PDF.
 
-### Task P1-5: Chú thích Word
+### Task P1-4: Chú thích Word
 
 **Owner:** implementer. Frontend-engineer thêm một ô chọn.
 
@@ -257,13 +275,31 @@ Không điền số mm/pt trong plan này. Người triển khai đọc văn b�
 
 **Xong khi:** `comments=1` và không chọn luật định dạng thì chữ đoạn giữ nguyên và có chú thích; nội dung chú thích lấy từ field issue hiện có; không thêm dependency.
 
-### Task P1-6: Hồ sơ cơ quan
+### Task P1-5: Hồ sơ khách trên IndexedDB
 
-**Owner:** frontend-engineer (ô và localStorage), implementer (đọc form).
+**Owner:** frontend-engineer. Implementer chỉ nhận ba chuỗi trên analyze/fix nếu form chưa có chỗ đọc. Phụ thuộc vai `issuing_agency`.
 
 **Files:** `frontend/src/lib/agency-profile.ts`, `frontend/src/app/page.tsx`, `backend/app/main.py`, `backend/app/engine/analyzer.py`, `backend/tests/test_roles.py`.
 
-**Xong khi:** khóa `vanban-agency-profile` chỉ ở trình duyệt; hồ sơ trống không báo sai tên; tên lệch thì một cảnh báo; fix không thay tên; server không ghi hồ sơ.
+**Xong khi:** database IndexedDB `vanban-checker`, store `agency-profiles`; tải lại trang khách vẫn còn hồ sơ; server không có bảng hồ sơ ở task này; hồ sơ trống không báo sai tên; tên lệch thì một cảnh báo; fix không thay tên trong file. Không dùng localStorage cho hồ sơ.
+
+### Task P1-6: Đăng nhập tối thiểu và hồ sơ trên server
+
+**Pha:** cuối P1, trước mọi mục P2. Kéo khỏi mục P2 "tài khoản và cấp phép".
+
+**Owner:** implementer. Devops thêm Postgres vào `docker-compose.yml`. Frontend-engineer làm form đăng nhập và nút import. Security-auditor trước merge. Test-engineer xem test phân quyền.
+
+**Files:** `backend/app/models/`, `backend/alembic/`, `backend/app/auth.py`, `backend/app/agency_profiles.py`, `backend/app/main.py`, `backend/tests/test_auth.py`, `backend/tests/test_agency_profiles.py`, `docker-compose.yml`, `frontend/src/lib/agency-profile.ts`, `frontend/src/app/page.tsx`. Không Prisma trong Next.
+
+**Model:** `users` (`id`, `email` duy nhất, `password_hash`, `created_at`); `sessions` (`id`, `user_id`, `token_hash`, `expires_at`, `created_at`); `agency_profiles` (`id`, `user_id`, `display_name`, `agency_name`, `agency_abbrev`, `place_name`, `created_at`, `updated_at`). Cookie `vanban_session` httpOnly, Secure ở production, SameSite Lax.
+
+**API:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`; `GET|POST /api/agency-profiles`, `PATCH|DELETE /api/agency-profiles/{id}`; `POST /api/agency-profiles/import`. Analyze/fix của user đăng nhập nhận `agency_profile_id` và đọc dòng của đúng user.
+
+**Validate:** email ≤ 254; mật khẩu 8–128; tên hồ sơ, tên cơ quan, địa danh ≤ 200; viết tắt ≤ 50; tối đa 20 hồ sơ mỗi user; import ≤ 20 mỗi request; chặn ký tự điều khiển.
+
+**Security review:** query luôn theo `user_id` session; id người khác trả 404; không lấy `user_id` từ body; không log mật khẩu, token, chữ văn bản; auditor chốt CSRF trước merge; gói băm mật khẩu chỉ thêm sau khi auditor ghim version; CORS không nới origin; import chỉ sau nút bấm, id server là id mới.
+
+**Xong khi:** user A không đọc hồ sơ của B; khách chưa có dòng server; import tạo dòng của người vừa đăng nhập và không tự chạy; pytest và một lần security review không còn mục Critical về phân quyền.
 
 ### Task P1-7: Văn bản mẫu
 
@@ -271,9 +307,19 @@ Không điền số mm/pt trong plan này. Người triển khai đọc văn b�
 
 **Files:** `frontend/public/samples/`, `frontend/src/app/page.tsx`, script tạo mẫu dưới `backend/tests/fixtures/` nếu cần.
 
-**Xong khi:** mở mẫu chạy cùng `runAnalyze`; không có bài hướng dẫn mới; tệp mẫu không phải văn bản thật.
+**Xong khi:** mở mẫu chạy cùng `runAnalyze`; không có bài hướng dẫn; tệp mẫu không phải văn bản thật. Khánh đã chốt mức chữ này.
 
-Song song được: P1-2, P1-5, P1-7 sau P0. P1-1 và P1-6 chờ vai đoạn đã vào mã và chờ quyết định ghi ở P1-1. P1-3 chờ nguồn từ điển cho dữ liệu, cơ chế test fixture làm được trước. P1-4 tách dán chữ và PDF: dán chữ không chờ thư viện.
+Song song được: P1-2, P1-4, P1-7 sau P0. P1-1 chờ bản gốc, không chờ chọn lại tên. P1-5 sau vai đoạn. P1-6 sau P1-5, cuối P1. P1-3 tách dán chữ và PDF: dán chữ không chờ thư viện.
+
+## Sau P1 — từ điển của dự án
+
+Không phải task P1. Danh sách từ nằm trong repo, do dự án sở hữu. Không từ điển ngoài.
+
+**Owner:** implementer, rồi test-engineer.
+
+**Files:** `backend/app/standards/spelling_words.py`, `backend/app/engine/analyzer.py`, `backend/app/engine/fixer.py`, `backend/app/main.py`, `backend/tests/test_spelling.py`, `frontend/src/app/page.tsx`.
+
+**Xong khi:** issue `spelling` có `auto_fixable` false; duyệt một chỗ trong hai chỗ thì chỗ kia giữ nguyên; form `rules` của nút định dạng không chứa `spelling`; không gửi danh sách thay thế thì chữ không đổi.
 
 ## P2
 
@@ -285,7 +331,7 @@ Không task. Không file mã. Cần hướng sản phẩm từ Khánh trước k
 - Khóa bản phát hành và hình mờ.
 - Chuẩn hóa Excel.
 - AI trả phí.
-- Tài khoản và cấp phép.
+- Cấp phép và bán hàng. Đăng nhập tối thiểu đã ở task P1-6.
 - Add-in Word.
 
 Lý do dừng và câu cần hỏi nằm ở spec, mục P2.
@@ -294,16 +340,16 @@ Lý do dừng và câu cần hỏi nằm ở spec, mục P2.
 
 Đã đối chiếu spec:
 
-- P0 năm mục có task P0-1 đến P0-5. BQP cố ý không có diff.
+- P0 vẫn năm task. P0-4 giờ là di chuyển sang Thông tư 68, cổng bằng bản gốc, không còn là quyết định mở.
 - Giãn dòng, số trang, vai đoạn, xem song song, giới hạn bảng có test hoặc bước verifier.
-- P1 bảy mục có owner, điều kiện xong, file. P2 không có task triển khai.
-- Tên `classify_paragraphs`, `ParagraphRole`, `line_spacing`, `page_number`, `unparsed_region`, `input_kind`, `vanban-agency-profile` dùng thống nhất giữa spec và plan.
+- P1 không còn chính tả. Chính tả nằm ở mục sau P1, từ điển trong repo. Hồ sơ khách là P1-5, đăng nhập và hồ sơ server là P1-6.
+- Tên `classify_paragraphs`, `ParagraphRole`, `line_spacing`, `page_number`, `unparsed_region`, `input_kind`, `bqp_68_2023`, `agency_profiles` dùng thống nhất giữa spec và plan.
 - Plan không chứa thân hàm phân loại và không chứa JSON quy tắc.
 
-## Quyết định cho Khánh
+## Đã chốt
 
-1. Thông tư BQP: giữ 183/2020, thay bằng 68/2023, hay giữ 183 và thêm 68. Chưa chọn. Task P0-4 dừng.
-2. Xác nhận Hướng dẫn 05-HD/VPTW (27/5/2026), Quyết định 207/QĐ-MTTW-BTT (29/8/2025), và bản đúng của Hướng dẫn 29-HD/TWĐTN-VP. Chưa ghi thông số.
-3. Nguồn từ điển chính tả. Chưa chọn.
-4. Hồ sơ cơ quan trên trình duyệt. Đề xuất của plan, chờ gật.
-5. Chỉ văn bản mẫu và một dòng trống, không bài hướng dẫn. Đề xuất của plan, chờ gật.
+1. Bộ quân sự là Thông tư 68/2023/TT-BQP, thay 183. Số chờ bản gốc. Task P0-4.
+2. Ba bộ P1 đúng tên Khánh đã chọn. Thông số chờ file gốc, không điền từ nguồn thứ cấp.
+3. Từ điển chính tả của dự án, trong repo, sau P1.
+4. Hồ sơ người đăng nhập trên server; khách dùng IndexedDB; import chỉ khi bấm. Cuối P1.
+5. Văn bản mẫu và một dòng trạng thái rỗng. Không bài hướng dẫn.
