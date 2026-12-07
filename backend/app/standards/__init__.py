@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.standards.base import DocumentStandard
-from app.standards.bqp import BQP_STANDARD
+from app.standards.bqp import BQP_STANDARD, TT68_RULES
 from app.standards.nd30_2020 import ND30_2020
 
 STANDARDS_REGISTRY: dict[str, DocumentStandard] = {
