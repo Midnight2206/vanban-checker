@@ -67,6 +67,7 @@ async def api_analyze(
     file: UploadFile = File(...),
     standard_id: str = Form("nd30_2020"),
 ):
+    """Phân tích thể thức. Mỗi issue giữ các trường cũ và thêm paragraph_index, section_index, start, end. Các trường mới có thể null."""
     content = await file.read()
     _validate_docx(file, content)
     try:
