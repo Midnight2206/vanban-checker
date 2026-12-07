@@ -256,6 +256,7 @@ export function DocumentPreview({
   sections,
   selectedIssueId,
   onPickIssue,
+  controlsLabel,
 }: {
   preview: DocPreview;
   issues: SpotIssue[];
@@ -263,6 +264,7 @@ export function DocumentPreview({
   sections: WordSection[];
   selectedIssueId: string | null;
   onPickIssue: (id: string) => void;
+  controlsLabel?: string;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -439,7 +441,7 @@ export function DocumentPreview({
           </article>
         ) : null}
       </div>
-      <div className="page-controls">
+      <div className="page-controls" role={controlsLabel ? "group" : undefined} aria-label={controlsLabel}>
         <button type="button" className="hit border border-border bg-card px-3 text-sm" onClick={() => go(safePage - 1)} disabled={safePage === 0}>
           Trước
         </button>

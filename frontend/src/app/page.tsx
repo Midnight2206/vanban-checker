@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Download } from "lucide-react";
-import { DocumentPreview } from "@/components/document-preview";
+import { DocumentCompare, type CompareSheet } from "@/components/document-compare";
 import { readDocxPreview, type DocPreview } from "@/lib/read-docx";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
@@ -19,7 +19,7 @@ interface StandardItem {
 interface IssueItem {
   id: string;
   rule_id: string;
-  category: "page_layout" | "typography" | "paragraph" | "administrative";
+  category: string;
   severity: "error" | "warning";
   title: string;
   message: string;
@@ -69,13 +69,13 @@ interface AnalysisResult {
   issues: IssueItem[];
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  all: "Tất cả",
-  page_layout: "Trang & lề",
-  typography: "Phông & cỡ chữ",
-  paragraph: "Đoạn văn",
-  administrative: "Thể thức hành chính",
-};
+const CATEGORY_TABS: { key: string; label: string }[] = [
+  { key: "all", label: "Tất cả" },
+  { key: "page_layout", label: "Trang & lề" },
+  { key: "typography", label: "Phông & cỡ chữ" },
+  { key: "paragraph", label: "Đoạn văn" },
+  { key: "administrative", label: "Thể thức hành chính" },
+];
 
 const FALLBACK_STANDARDS: StandardItem[] = [
   {
@@ -112,8 +112,12 @@ export default function HomePage() {
   const [dragOver, setDragOver] = useState(false);
   const [preview, setPreview] = useState<DocPreview | null>(null);
   const [previewState, setPreviewState] = useState<"idle" | "reading" | "ready" | "error">("idle");
+  const [fixedSheet, setFixedSheet] = useState<CompareSheet | null>(null);
+  const [fixedRevision, setFixedRevision] = useState(0);
+  const [viewing, setViewing] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<"spot" | "issue" | null>(null);
+  const viewToken = useRef(0);
   const standardRef = useRef(standardId);
   const docPaneRef = useRef<HTMLDivElement>(null);
   const issuePaneRef = useRef<HTMLDivElement>(null);
@@ -133,7 +137,10 @@ export default function HomePage() {
   }, []);
 
   async function runAnalyze(targetFile: File, targetStandardId: string) {
+    viewToken.current += 1;
     setAnalyzing(true);
+    setViewing(false);
+    setFixedSheet(null);
     setErrorMsg("");
     setResult(null);
     setSelectedId(null);
@@ -215,9 +222,10 @@ export default function HomePage() {
     const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
     if (focusTarget === "spot") {
       const issue = result.issues.find((item) => item.id === selectedId);
+      const sheet = docPaneRef.current?.querySelector<HTMLElement>('[data-sheet="original"]') ?? docPaneRef.current;
       const spot = issue
-        ? docPaneRef.current?.querySelector<HTMLElement>(`[data-issue="${CSS.escape(issue.id)}"]`) ??
-          docPaneRef.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(issue.location)}"]`)
+        ? sheet?.querySelector<HTMLElement>(`[data-issue="${CSS.escape(issue.id)}"]`) ??
+          sheet?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(issue.location)}"]`)
         : null;
       spot?.scrollIntoView({ block: "center", behavior });
       spot?.focus({ preventScroll: true });
@@ -237,6 +245,58 @@ export default function HomePage() {
     if (!picked) return;
     setFile(picked);
     void runAnalyze(picked, standardId);
+  }
+
+  async function handleViewFixed() {
+    if (!file || !result || selectedRules.size === 0) return;
+    const token = viewToken.current + 1;
+    viewToken.current = token;
+    const targetFile = file;
+    const targetStandardId = standardId;
+    const rules = Array.from(selectedRules).join(",");
+    setViewing(true);
+    setFixedSheet(null);
+    setErrorMsg("");
+    try {
+      const form = new FormData();
+      form.append("file", targetFile);
+      form.append("standard_id", targetStandardId);
+      form.append("rules", rules);
+      const res = await fetch(`${API_BASE}/api/fix`, { method: "POST", body: form });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.detail || "Không xem được bản sửa.");
+      }
+      const buffer = await res.arrayBuffer();
+      if (token !== viewToken.current) return;
+      const doc = await readDocxPreview(buffer.slice(0));
+      const base = targetFile.name.replace(/\.docx$/i, "");
+      const fixedFile = new File([buffer], `${base}_da_chuan_hoa.docx`, {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      const analyzedForm = new FormData();
+      analyzedForm.append("file", fixedFile);
+      analyzedForm.append("standard_id", targetStandardId);
+      const analyzed = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: analyzedForm });
+      const data = await analyzed.json().catch(() => null);
+      if (token !== viewToken.current) return;
+      if (!analyzed.ok) {
+        throw new Error(data?.detail || "Không xem được bản sửa.");
+      }
+      setFixedSheet({
+        preview: doc,
+        issues: data.issues ?? [],
+        pages: data.pages ?? [],
+        sections: data.sections ?? [],
+      });
+      setFixedRevision((value) => value + 1);
+    } catch (err) {
+      if (token !== viewToken.current) return;
+      setFixedSheet(null);
+      setErrorMsg(err instanceof Error ? err.message : "Không xem được bản sửa.");
+    } finally {
+      if (token === viewToken.current) setViewing(false);
+    }
   }
 
   async function handleFixAndDownload() {
@@ -267,6 +327,11 @@ export default function HomePage() {
       setFixing(false);
     }
   }
+
+  const categoryTabs = useMemo(() => {
+    if (!result?.issues.some((issue) => issue.category === "component")) return CATEGORY_TABS;
+    return [...CATEGORY_TABS, { key: "component", label: "Thành phần" }];
+  }, [result]);
 
   const filteredIssues = useMemo(() => {
     if (!result) return [];
@@ -300,21 +365,23 @@ export default function HomePage() {
     setFocusTarget("issue");
   }
 
-  const liveStatus = analyzing
-    ? "Đang kiểm tra…"
-    : result
-      ? result.summary.total_issues === 0
-        ? "Đạt thể thức"
-        : `${countFormat.format(result.summary.errors)} lỗi, ${countFormat.format(result.summary.warnings)} cảnh báo`
-      : "";
+  const liveStatus = viewing
+    ? "Đang xem…"
+    : analyzing
+      ? "Đang kiểm tra…"
+      : result
+        ? result.summary.total_issues === 0
+          ? "Đạt thể thức"
+          : `${countFormat.format(result.summary.errors)} lỗi, ${countFormat.format(result.summary.warnings)} cảnh báo`
+        : "";
 
   const fileField = (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <label htmlFor="tep-docx" className="text-sm font-medium leading-snug text-foreground">
         Tệp .docx
       </label>
       <div
-        className={`relative min-h-11 ${dragOver ? "sheet border-primary" : "sheet"}`}
+        className={`relative min-h-11 w-full min-w-0 ${dragOver ? "sheet border-primary" : "sheet"}`}
         onDragEnter={(event) => {
           event.preventDefault();
           setDragOver(true);
@@ -346,7 +413,7 @@ export default function HomePage() {
             acceptFile(picked);
           }}
         />
-        <div className="pointer-events-none flex min-h-11 items-center justify-between gap-3 px-3">
+        <div className="pointer-events-none flex min-h-11 min-w-0 items-center justify-between gap-3 px-3">
           <p id="tep-trang-thai" className="min-w-0 truncate text-sm leading-snug text-foreground">
             {file ? file.name : "Chưa có tệp"}
           </p>
@@ -357,7 +424,7 @@ export default function HomePage() {
   );
 
   const standardField = (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <label htmlFor="quy-chuan" className="text-sm font-medium leading-snug text-foreground">
         Quy chuẩn
       </label>
@@ -416,15 +483,26 @@ export default function HomePage() {
             </div>
             <div className="min-w-0">
               <p className="mb-1 text-sm leading-snug text-warning">Chỉ đổi định dạng, không đổi chữ.</p>
-              <button
-                type="button"
-                disabled={!result || result.summary.total_issues === 0 || fixing || selectedRules.size === 0}
-                onClick={() => void handleFixAndDownload()}
-                className="btn-primary lg:w-auto lg:min-w-44"
-              >
-                <Download className="h-4 w-4" aria-hidden />
-                {fixing ? "Đang sửa…" : "Sửa và tải về"}
-              </button>
+              <div className="desk-actions">
+                <button
+                  type="button"
+                  aria-busy={viewing}
+                  disabled={!result || result.summary.total_issues === 0 || fixing || viewing || selectedRules.size === 0}
+                  onClick={() => void handleViewFixed()}
+                  className="btn-secondary"
+                >
+                  {viewing ? "Đang xem…" : "Xem bản sửa"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!result || result.summary.total_issues === 0 || fixing || viewing || selectedRules.size === 0}
+                  onClick={() => void handleFixAndDownload()}
+                  className="btn-primary"
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  {fixing ? "Đang sửa…" : "Sửa và tải về"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -437,11 +515,16 @@ export default function HomePage() {
                 </p>
               ) : null}
               {preview ? (
-                <DocumentPreview
-                  preview={preview}
-                  issues={result?.issues ?? []}
-                  pages={result?.pages ?? []}
-                  sections={result?.sections ?? []}
+                <DocumentCompare
+                  original={{
+                    preview,
+                    issues: result?.issues ?? [],
+                    pages: result?.pages ?? [],
+                    sections: result?.sections ?? [],
+                  }}
+                  fixed={fixedSheet}
+                  pending={viewing}
+                  revision={fixedRevision}
                   selectedIssueId={selectedId}
                   onPickIssue={chooseFromDocument}
                 />
@@ -487,7 +570,7 @@ export default function HomePage() {
                     </ul>
                   ) : null}
                   <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-2">
-                    {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
+                    {categoryTabs.map(({ key, label }) => {
                       const active = category === key;
                       return (
                         <button
