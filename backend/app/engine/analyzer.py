@@ -13,6 +13,7 @@ from app.engine.roles import (
     ParagraphRole,
     classify_paragraphs,
     component_format,
+    component_ids_in_text,
     paragraph_alignment_token,
 )
 from app.standards.base import ComponentFormat, DocumentStandard
@@ -171,6 +172,27 @@ def _check_component_format(
             expected_value=_ALIGNMENT_LABEL.get(fmt.alignment, fmt.alignment),
             reference=fmt.reference,
         )
+
+
+def _components_in_tables(doc: Document, standard: DocumentStandard) -> set[str] | None:
+    """Ids found in cell text. None means a cell could not be read, so absence is unknown."""
+    if not doc.tables:
+        return set()
+    found: set[str] = set()
+    try:
+        for table in doc.tables:
+            _collect_table_components(table, standard, found)
+    except Exception:
+        return None
+    return found
+
+
+def _collect_table_components(table, standard: DocumentStandard, found: set[str]) -> None:
+    for row in table.rows:
+        for cell in row.cells:
+            found.update(component_ids_in_text(cell.text or "", standard))
+            for nested in getattr(cell, "tables", ()):
+                _collect_table_components(nested, standard, found)
 
 
 def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -> AnalysisResult:
@@ -509,6 +531,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             )
 
     has_paragraph_text = any(paragraph.text.strip() for paragraph in doc.paragraphs)
+    table_components = _components_in_tables(doc, standard)
     if doc.tables and not has_paragraph_text:
         add_issue(
             rule_id="unparsed_region",
@@ -522,8 +545,8 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             auto_fixable=False,
             section_index=1 if doc.sections else None,
         )
-    elif has_paragraph_text:
-        present = {role.value for role in roles}
+    elif has_paragraph_text and table_components is not None:
+        present = {role.value for role in roles} | table_components
         for component_id in standard.required_components:
             if component_id in present:
                 continue

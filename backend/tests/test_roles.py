@@ -386,6 +386,98 @@ def test_nd30_component_fields_quote_appendix_i():
     assert standard.signature_max_chars == 80
 
 
+def test_noi_nhan_sentence_stays_body_and_is_not_restyled_as_recipients():
+    """Breaks if a sentence that merely starts with 'Nơi nhận' ends the body and is restyled."""
+    sentence = "Nơi nhận hồ sơ của đợt này đã nộp đủ."
+    follow = "Cơ quan đã kiểm tra xong toàn bộ hồ sơ đó."
+    doc = Document()
+    _a4(doc)
+    _add(doc, NATIONAL_NAME, size=13, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    _add(doc, sentence, size=14, align=WD_ALIGN_PARAGRAPH.LEFT)
+    _add(doc, follow, size=14, align=WD_ALIGN_PARAGRAPH.LEFT)
+    standard = get_standard("nd30_2020")
+    roles = classify_paragraphs(doc, standard)
+    assert roles[1] == ParagraphRole.BODY
+    assert roles[2] == ParagraphRole.BODY
+    assert ParagraphRole.RECIPIENTS not in roles
+
+    fixed = fix_docx_bytes(_save(doc), standard, {"component_size", "component_style", "component_alignment"})
+    after = Document(BytesIO(fixed))
+    assert after.paragraphs[1].text == sentence
+    assert after.paragraphs[2].text == follow
+    assert after.paragraphs[1].runs[0].font.size.pt == 14
+    assert after.paragraphs[1].runs[0].italic is not True
+
+
+def test_so_luong_sentence_is_not_a_symbol_and_does_not_hide_the_missing_number():
+    """Breaks if 'Số: lượng...' is centered as the symbol line and clears the missing-symbol error."""
+    sentence = "Số: lượng bản in đã phát hành trong quý này."
+    doc = Document()
+    _a4(doc)
+    _add(doc, NATIONAL_NAME, size=13, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    _add(doc, sentence, size=14, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT)
+    _add(doc, LONG_BODY, size=14, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+    standard = get_standard("nd30_2020")
+    roles = classify_paragraphs(doc, standard)
+    assert roles[1] == ParagraphRole.BODY
+    assert ParagraphRole.DOCUMENT_SYMBOL not in roles
+
+    result = analyze_docx_bytes(_save(doc), "so-luong.docx", standard)
+    assert any(issue.rule_id == "document_symbol" and issue.auto_fixable is False for issue in result.issues)
+
+    fixed = fix_docx_bytes(_save(doc), standard, {"component_size", "component_alignment"})
+    after = Document(BytesIO(fixed))
+    assert after.paragraphs[1].text == sentence
+    assert after.paragraphs[1].runs[0].font.size.pt == 14
+    assert after.paragraphs[1].alignment != WD_ALIGN_PARAGRAPH.CENTER
+
+
+def test_components_in_table_cells_count_as_present_without_editing_the_cells():
+    """Breaks if quốc hiệu, tiêu ngữ, or số ký hiệu inside a cell are reported missing or rewritten."""
+    doc = Document()
+    _a4(doc)
+    _add(doc, LONG_BODY, size=14, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+    table = doc.add_table(rows=3, cols=1)
+    table.cell(0, 0).text = NATIONAL_NAME
+    table.cell(1, 0).text = NATIONAL_MOTTO
+    table.cell(2, 0).text = SYMBOL
+    _add(doc, SIGNATURE, size=14, bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
+    _add(doc, RECIPIENTS, size=12, bold=True, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT)
+    cell_text = [table.cell(row, 0).text for row in range(3)]
+    raw = _save(doc)
+    standard = get_standard("nd30_2020")
+    result = analyze_docx_bytes(raw, "trong-bang.docx", standard)
+    missing = {issue.rule_id for issue in result.issues if issue.paragraph_index is None and issue.auto_fixable is False}
+    assert "national_name" not in missing
+    assert "national_motto" not in missing
+    assert "document_symbol" not in missing
+    assert "unparsed_region" not in {issue.rule_id for issue in result.issues}
+
+    fixed = fix_docx_bytes(raw, standard)
+    after = Document(BytesIO(fixed))
+    assert [after.tables[0].cell(row, 0).text for row in range(3)] == cell_text
+
+
+def test_unreadable_table_cell_does_not_report_components_missing(monkeypatch):
+    """Breaks if a cell that cannot be read is treated as proof the component is absent."""
+    doc = Document()
+    _a4(doc)
+    table = doc.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = NATIONAL_NAME
+    _add(doc, LONG_BODY, size=14, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+    raw = _save(doc)
+
+    from docx.table import _Cell
+
+    def _unreadable(self):
+        raise RuntimeError("cannot read cell")
+
+    monkeypatch.setattr(_Cell, "text", property(_unreadable))
+    result = analyze_docx_bytes(raw, "khong-doc-o.docx", get_standard("nd30_2020"))
+    for rule_id in ("national_name", "national_motto", "document_symbol", "recipients", "signature"):
+        assert not any(issue.rule_id == rule_id and issue.paragraph_index is None for issue in result.issues)
+
+
 def test_military_standard_does_not_inherit_nd30_component_rules():
     """Breaks if Thông tư 183 silently receives NĐ 30 component measurements."""
     military = get_standard("bqp_183_2020")
