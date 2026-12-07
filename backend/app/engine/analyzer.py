@@ -5,6 +5,7 @@ from io import BytesIO
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+from docx.oxml.ns import qn
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
 from app.engine.pagination import read_pagination
@@ -16,7 +17,7 @@ from app.engine.roles import (
     component_ids_in_text,
     paragraph_alignment_token,
 )
-from app.standards.base import ComponentFormat, DocumentStandard
+from app.standards.base import ComponentFormat, DocumentStandard, PageNumberRule
 
 EMU_PER_MM = 36000.0
 EMU_PER_PT = 12700.0
@@ -230,6 +231,301 @@ def _collect_table_components(table, standard: DocumentStandard, found: set[str]
             found.update(component_ids_in_text(cell.text or "", standard))
             for nested in getattr(cell, "tables", ()):
                 _collect_table_components(nested, standard, found)
+
+
+_PAGE_INSTR = re.compile(r"(?<![A-Za-z])PAGE(?![A-Za-z])")
+_FORMAT_SWITCH = re.compile(r"\\\*\s*([A-Za-z]+)")
+_NON_ARABIC_SWITCHES = frozenset(
+    {"ROMAN", "ALPHABETIC", "ORDINAL", "ORDTEXT", "CARDTEXT", "HEX", "ARABICALPHA", "ARABICABJAD", "ARABICDASH"}
+)
+_PAGE_ALIGNMENT = {
+    "center": WD_ALIGN_PARAGRAPH.CENTER,
+    "left": WD_ALIGN_PARAGRAPH.LEFT,
+    "right": WD_ALIGN_PARAGRAPH.RIGHT,
+    "justify": WD_ALIGN_PARAGRAPH.JUSTIFY,
+}
+_PAGE_ALIGNMENT_LABEL = {
+    WD_ALIGN_PARAGRAPH.CENTER: "Canh giữa",
+    WD_ALIGN_PARAGRAPH.LEFT: "Căn trái",
+    WD_ALIGN_PARAGRAPH.RIGHT: "Căn phải",
+    WD_ALIGN_PARAGRAPH.JUSTIFY: "Căn đều",
+    None: "Căn trái",
+}
+
+
+def _xml_local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _is_page_instruction(text: str) -> bool:
+    return _PAGE_INSTR.search(text or "") is not None
+
+
+def _is_arabic_instruction(text: str) -> bool:
+    for switch in _FORMAT_SWITCH.findall(text or ""):
+        if switch.upper() in _NON_ARABIC_SWITCHES:
+            return False
+    return True
+
+
+def _on_off(element) -> bool | None:
+    if element is None:
+        return None
+    val = element.get(qn("w:val"))
+    if val is None:
+        return True
+    return val not in ("0", "false", "False")
+
+
+def _run_props(r_element) -> dict:
+    r_pr = r_element.find(qn("w:rPr"))
+    size = None
+    font = None
+    bold = None
+    italic = None
+    if r_pr is not None:
+        sz = r_pr.find(qn("w:sz"))
+        if sz is not None and sz.get(qn("w:val")):
+            size = float(sz.get(qn("w:val"))) / 2.0
+        fonts = r_pr.find(qn("w:rFonts"))
+        if fonts is not None:
+            font = fonts.get(qn("w:ascii")) or fonts.get(qn("w:hAnsi"))
+        bold = _on_off(r_pr.find(qn("w:b")))
+        italic = _on_off(r_pr.find(qn("w:i")))
+    return {"size": size, "font": font, "bold": bold, "italic": italic}
+
+
+def paragraph_page_fields(paragraph) -> list[tuple[str, list]]:
+    """PAGE fields in one paragraph as ``(instruction, run elements)``.
+
+    ``NUMPAGES`` and ``PAGEREF`` are not page numbers. A ``fldSimple`` and a
+    complex field are both the PAGE field Word stores.
+    """
+    fields: list[tuple[str, list]] = []
+    for node in paragraph._p.findall(qn("w:fldSimple")):
+        instruction = node.get(qn("w:instr")) or ""
+        if _is_page_instruction(instruction):
+            fields.append((instruction, list(node.findall(qn("w:r")))))
+
+    in_field = False
+    is_page = False
+    parts: list[str] = []
+    group: list = []
+    for child in paragraph._p:
+        if _xml_local(child.tag) != "r":
+            continue
+        fld = child.find(qn("w:fldChar"))
+        kind = fld.get(qn("w:fldCharType")) if fld is not None else None
+        if kind == "begin" and not in_field:
+            in_field = True
+            is_page = False
+            parts = []
+            group = [child]
+            continue
+        if not in_field:
+            continue
+        group.append(child)
+        instr = child.find(qn("w:instrText"))
+        if instr is not None and instr.text:
+            parts.append(instr.text)
+            if _is_page_instruction("".join(parts)):
+                is_page = True
+        if kind == "end":
+            if is_page:
+                fields.append(("".join(parts), group))
+            in_field = False
+            group = []
+    return fields
+
+
+def story_page_fields(story) -> list[tuple[str, list, object]]:
+    found = []
+    for paragraph in story.paragraphs:
+        for instruction, runs in paragraph_page_fields(paragraph):
+            found.append((instruction, runs, paragraph))
+    return found
+
+
+def _page_story(section, position: str, *, first: bool):
+    if position == "footer":
+        return section.first_page_footer if first else section.footer
+    return section.first_page_header if first else section.header
+
+
+def _other_position(position: str) -> str:
+    return "footer" if position == "header" else "header"
+
+
+def _page_location(rule: PageNumberRule, section_index: int) -> str:
+    place = "Đầu trang" if rule.position == "header" else "Chân trang"
+    return f"{place}, phần {section_index}"
+
+
+def _page_number_expected(rule: PageNumberRule) -> str:
+    place = "Đầu trang" if rule.position == "header" else "Chân trang"
+    align = {"center": "canh giữa", "left": "căn trái", "right": "căn phải", "justify": "căn đều"}.get(
+        rule.alignment, rule.alignment
+    )
+    if rule.size_pt_min == rule.size_pt_max:
+        size = f"{rule.size_pt_min:.0f}pt"
+    else:
+        size = f"{rule.size_pt_min:.0f}–{rule.size_pt_max:.0f}pt"
+    style = "đứng" if rule.italic is False else ("nghiêng" if rule.italic else "kiểu chữ theo chuẩn")
+    numbering = "chữ số Ả Rập" if rule.arabic else "số trang"
+    return f"{place}, {align}, {size}, {style}, {numbering}, đánh từ {rule.start_number}, hiện từ trang {rule.show_from_page}"
+
+
+def _pt_text(value: float) -> str:
+    if abs(value - round(value)) < 0.05:
+        return f"{int(round(value))}pt"
+    return f"{value:.1f}pt"
+
+
+def _explicit_start(section) -> int | None:
+    pg = section._sectPr.find(qn("w:pgNumType"))
+    if pg is None:
+        return None
+    raw = pg.get(qn("w:start"))
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _format_problems(story, rule: PageNumberRule, standard: DocumentStandard) -> list[str]:
+    problems: list[str] = []
+
+    def add(problem: str) -> None:
+        if problem not in problems:
+            problems.append(problem)
+
+    for paragraph in story.paragraphs:
+        fields = paragraph_page_fields(paragraph)
+        if not fields:
+            continue
+        expected_align = _PAGE_ALIGNMENT.get(rule.alignment)
+        if paragraph.alignment != expected_align:
+            add(_PAGE_ALIGNMENT_LABEL.get(paragraph.alignment, "Căn trái"))
+        for instruction, runs in fields:
+            if rule.arabic and not _is_arabic_instruction(instruction):
+                add("Không phải chữ số Ả Rập")
+            props = [_run_props(run) for run in runs]
+            sizes = [item["size"] for item in props if item["size"] is not None]
+            if not sizes:
+                add("Chưa đặt cỡ")
+            else:
+                bad = [size for size in sizes if size < rule.size_pt_min - 0.05 or size > rule.size_pt_max + 0.05]
+                if bad:
+                    add(", ".join(_pt_text(size) for size in bad))
+            fonts = [item["font"] for item in props if item["font"]]
+            if not fonts:
+                add("Chưa đặt phông")
+            else:
+                wrong = sorted({font for font in fonts if font.lower() != standard.font_name.lower()})
+                if wrong:
+                    add(", ".join(wrong))
+            if rule.bold is False and any(item["bold"] is True for item in props):
+                add("Đậm")
+            if rule.bold is True and any(item["bold"] is not True for item in props):
+                add("Không đậm")
+            if rule.italic is False and any(item["italic"] is True for item in props):
+                add("Nghiêng")
+            if rule.italic is True and any(item["italic"] is not True for item in props):
+                add("Không nghiêng")
+    return problems
+
+
+def _check_page_numbers(add_issue, doc: Document, standard: DocumentStandard) -> None:
+    rule = standard.page_number
+    if rule is None:
+        return
+
+    def add(section_index: int, *, title: str, message: str, current: str) -> None:
+        add_issue(
+            rule_id="page_number",
+            category="page_layout",
+            severity="error",
+            title=title,
+            message=message,
+            location=_page_location(rule, section_index),
+            current_value=current,
+            expected_value=_page_number_expected(rule),
+            reference=rule.reference,
+            auto_fixable=True,
+            paragraph_index=None,
+            section_index=section_index,
+        )
+
+    for section_index, section in enumerate(doc.sections, start=1):
+        required = _page_story(section, rule.position, first=False)
+        other = _page_story(section, _other_position(rule.position), first=False)
+        required_fields = story_page_fields(required)
+        other_fields = story_page_fields(other)
+        if section.different_first_page_header_footer:
+            other_fields = other_fields + story_page_fields(
+                _page_story(section, _other_position(rule.position), first=True)
+            )
+        wrong_place = "Ở chân trang" if rule.position == "header" else "Ở đầu trang"
+        if not required_fields:
+            if other_fields:
+                add(
+                    section_index,
+                    title="Số trang đặt sai vị trí",
+                    message="Số trang phải nằm ở vị trí chuẩn quy định, không ở mép đối diện.",
+                    current=wrong_place,
+                )
+            else:
+                add(
+                    section_index,
+                    title="Thiếu số trang",
+                    message=(
+                        f"Văn bản từ {rule.show_from_page} trang trở lên phải có trường số trang đúng vị trí chuẩn."
+                    ),
+                    current="Không có",
+                )
+            continue
+        if other_fields:
+            add(
+                section_index,
+                title="Số trang đặt sai vị trí",
+                message="Số trang phải nằm ở vị trí chuẩn quy định, không ở mép đối diện.",
+                current=wrong_place,
+            )
+            continue
+        if section_index == 1 and rule.show_from_page > 1:
+            first_story = (
+                _page_story(section, rule.position, first=True)
+                if section.different_first_page_header_footer
+                else required
+            )
+            if story_page_fields(first_story):
+                add(
+                    section_index,
+                    title="Số trang thứ nhất đang hiện",
+                    message="Không hiển thị số trang thứ nhất.",
+                    current="Hiển thị số trang thứ nhất",
+                )
+                continue
+        problems = _format_problems(required, rule, standard)
+        if problems:
+            add(
+                section_index,
+                title="Số trang chưa đúng quy định",
+                message="Số trang chưa đúng cỡ chữ, phông, căn lề, kiểu chữ hoặc dạng chữ số.",
+                current=", ".join(problems),
+            )
+            continue
+        if section_index == 1:
+            start = _explicit_start(section)
+            if start is not None and start != rule.start_number:
+                add(
+                    section_index,
+                    title="Số trang không bắt đầu đúng",
+                    message="Số trang được đánh từ số của trang đầu theo chuẩn.",
+                    current=f"Bắt đầu từ {start}",
+                )
 
 
 def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -> AnalysisResult:
@@ -623,10 +919,14 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 component=component_id,
             )
 
+    pages, sections, pagination = read_pagination(doc)
+    rule = standard.page_number
+    if rule is not None and len(pages) >= rule.show_from_page:
+        _check_page_numbers(add_issue, doc, standard)
+
     errors = sum(1 for item in issues if item.severity == "error")
     warnings = sum(1 for item in issues if item.severity == "warning")
     auto_fixable = sum(1 for item in issues if item.auto_fixable)
-    pages, sections, pagination = read_pagination(doc)
 
     return AnalysisResult(
         filename=filename,

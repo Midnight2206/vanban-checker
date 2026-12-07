@@ -37,6 +37,28 @@ class ComponentFormat:
 
 
 @dataclass(frozen=True)
+class PageNumberRule:
+    """Where the page number sits. ``None`` on a standard means that standard does not check it.
+
+    ``position`` is ``header`` for the top margin and ``footer`` for the bottom margin.
+    ``start_number`` is the number of the first sheet. ``show_from_page`` is the first
+    sheet that must display it. Values come from the standard's own citation.
+    """
+
+    start_number: int
+    show_from_page: int
+    position: str
+    alignment: str
+    size_pt_min: float
+    size_pt_max: float
+    size_pt_default: float
+    bold: bool | None = None
+    italic: bool | None = None
+    arabic: bool = True
+    reference: str = ""
+
+
+@dataclass(frozen=True)
 class DocumentStandard:
     id: str
     name: str
@@ -84,3 +106,5 @@ class DocumentStandard:
     signature_format: ComponentFormat | None = None
     # Empty when this standard has not cited a clause for the line-spacing range.
     line_spacing_reference: str = ""
+    # None until this standard cites a page-number clause. The engine must not borrow another pack's rule.
+    page_number: PageNumberRule | None = None
