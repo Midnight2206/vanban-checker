@@ -365,13 +365,15 @@ export default function HomePage() {
     setFocusTarget("issue");
   }
 
-  const liveStatus = analyzing
-    ? "Đang kiểm tra…"
-    : result
-      ? result.summary.total_issues === 0
-        ? "Đạt thể thức"
-        : `${countFormat.format(result.summary.errors)} lỗi, ${countFormat.format(result.summary.warnings)} cảnh báo`
-      : "";
+  const liveStatus = viewing
+    ? "Đang xem…"
+    : analyzing
+      ? "Đang kiểm tra…"
+      : result
+        ? result.summary.total_issues === 0
+          ? "Đạt thể thức"
+          : `${countFormat.format(result.summary.errors)} lỗi, ${countFormat.format(result.summary.warnings)} cảnh báo`
+        : "";
 
   const fileField = (
     <div className="grid min-w-0 grid-cols-1 gap-1.5">
@@ -484,6 +486,7 @@ export default function HomePage() {
               <div className="desk-actions">
                 <button
                   type="button"
+                  aria-busy={viewing}
                   disabled={!result || result.summary.total_issues === 0 || fixing || viewing || selectedRules.size === 0}
                   onClick={() => void handleViewFixed()}
                   className="btn-secondary"
