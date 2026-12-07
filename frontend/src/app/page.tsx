@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Download, FileText, Sparkles, Upload } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Download, FileText, Upload } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 
@@ -173,23 +173,19 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
+    <main id="noi-dung" className="mx-auto max-w-5xl px-4 py-8">
       <header className="mb-8 flex flex-col gap-2">
-        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-          <Sparkles className="h-3.5 w-3.5" />
-          Chuẩn hoá thể thức văn bản hành chính
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Kiểm tra &amp; Tự động sửa lỗi văn bản (.docx)
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted-foreground">
           Tải lên file Word để rà soát lề trang, phông chữ, cỡ chữ, căn lề, ngày tháng và tự động chuẩn hoá theo thông tư.
         </p>
       </header>
 
-      <section className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2">
+      <section className="mb-6 grid gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <label htmlFor="standard-select" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <label htmlFor="standard-select" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Bộ quy chuẩn áp dụng
           </label>
           <select
@@ -200,7 +196,7 @@ export default function HomePage() {
               setStandardId(next);
               if (file) void runAnalyze(file, next);
             }}
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+            className="h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
           >
             {standards.map((s) => (
               <option key={s.id} value={s.id}>
@@ -208,17 +204,17 @@ export default function HomePage() {
               </option>
             ))}
           </select>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             {standards.find((s) => s.id === standardId)?.description}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Tệp văn bản (.docx)
           </span>
-          <label className="flex cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm font-medium text-slate-700 transition hover:border-blue-500 hover:bg-blue-50/40">
-            <Upload className="h-5 w-5 text-blue-600" />
+          <label className="flex cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-muted px-4 py-4 text-sm font-medium text-foreground transition hover:border-primary hover:bg-primary-soft">
+            <Upload className="h-5 w-5 text-primary" />
             <span className="truncate">
               {file ? file.name : "Chọn hoặc kéo thả file .docx vào đây"}
             </span>
@@ -238,14 +234,14 @@ export default function HomePage() {
       </section>
 
       {errorMsg ? (
-        <div className="mb-6 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       ) : null}
 
       {analyzing ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Đang phân tích văn bản…
         </div>
       ) : null}
@@ -253,39 +249,39 @@ export default function HomePage() {
       {result ? (
         <section className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs text-slate-500">Tổng phát hiện</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">{result.summary.total_issues}</p>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Tổng phát hiện</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{result.summary.total_issues}</p>
             </div>
-            <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
-              <p className="text-xs text-red-600">Lỗi thể thức</p>
-              <p className="mt-1 text-2xl font-bold text-red-700">{result.summary.errors}</p>
+            <div className="rounded-xl border border-danger bg-danger-soft p-4">
+              <p className="text-xs text-danger">Lỗi thể thức</p>
+              <p className="mt-1 text-2xl font-bold text-danger">{result.summary.errors}</p>
             </div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-              <p className="text-xs text-amber-700">Cảnh báo</p>
-              <p className="mt-1 text-2xl font-bold text-amber-800">{result.summary.warnings}</p>
+            <div className="rounded-xl border border-warning bg-warning-soft p-4">
+              <p className="text-xs text-warning">Cảnh báo</p>
+              <p className="mt-1 text-2xl font-bold text-warning">{result.summary.warnings}</p>
             </div>
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-              <p className="text-xs text-emerald-700">Tự sửa được</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-800">{result.summary.auto_fixable}</p>
+            <div className="rounded-xl border border-success bg-success-soft p-4">
+              <p className="text-xs text-success">Tự sửa được</p>
+              <p className="mt-1 text-2xl font-bold text-success">{result.summary.auto_fixable}</p>
             </div>
           </div>
 
           {result.summary.total_issues === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center">
-              <CheckCircle2 className="h-10 w-10 text-emerald-600" />
-              <h2 className="text-lg font-semibold text-emerald-900">Văn bản đạt chuẩn!</h2>
-              <p className="text-sm text-emerald-700">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-success bg-success-soft p-8 text-center">
+              <CheckCircle2 className="h-10 w-10 text-success" />
+              <h2 className="text-lg font-semibold text-success">Văn bản đạt chuẩn!</h2>
+              <p className="text-sm text-success">
                 Không phát hiện lỗi thể thức theo {result.standard_name}.
               </p>
             </div>
           ) : (
             <>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900">Chọn nhóm lỗi để tự động sửa</h2>
-                    <p className="text-xs text-slate-500">
+                    <h2 className="text-sm font-semibold text-foreground">Chọn nhóm lỗi để tự động sửa</h2>
+                    <p className="text-xs text-muted-foreground">
                       Hệ thống giữ nguyên nội dung, bảng biểu và xuất ra file .docx mới.
                     </p>
                   </div>
@@ -293,7 +289,7 @@ export default function HomePage() {
                     type="button"
                     disabled={fixing || selectedRules.size === 0}
                     onClick={() => void handleFixAndDownload()}
-                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
                   >
                     <Download className="h-4 w-4" />
                     {fixing ? "Đang chuẩn hoá…" : `Tự động sửa (${selectedRules.size} nhóm) & Tải .docx`}
@@ -307,15 +303,15 @@ export default function HomePage() {
                         key={ruleId}
                         className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                           active
-                            ? "border-blue-600 bg-blue-50 text-blue-800"
-                            : "border-slate-200 bg-white text-slate-600"
+                            ? "border-primary bg-primary-soft text-primary"
+                            : "border-border bg-card text-muted-foreground"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={active}
                           onChange={() => toggleRule(ruleId)}
-                          className="h-3.5 w-3.5 accent-blue-600"
+                          className="h-3.5 w-3.5 accent-primary"
                         />
                         {title}
                       </label>
@@ -332,8 +328,8 @@ export default function HomePage() {
                     onClick={() => setCategory(key)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       category === key
-                        ? "bg-slate-900 text-white"
-                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                        ? "bg-foreground text-background"
+                        : "border border-border bg-card text-foreground hover:bg-muted"
                     }`}
                   >
                     {label}
@@ -345,33 +341,33 @@ export default function HomePage() {
                 {filteredIssues.map((issue) => (
                   <article
                     key={issue.id}
-                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="rounded-xl border border-border bg-card p-4 shadow-sm"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex items-start gap-2.5">
                         {issue.severity === "error" ? (
-                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                         ) : (
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                         )}
                         <div>
-                          <h3 className="text-sm font-semibold text-slate-900">{issue.title}</h3>
-                          <p className="mt-0.5 text-xs text-slate-600">{issue.message}</p>
+                          <h3 className="text-sm font-semibold text-foreground">{issue.title}</h3>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{issue.message}</p>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                         <FileText className="h-3 w-3" />
                         {issue.location}
                       </span>
                     </div>
-                    <div className="mt-3 grid gap-2 rounded-lg bg-slate-50 p-2.5 text-xs sm:grid-cols-2">
+                    <div className="mt-3 grid gap-2 rounded-lg bg-muted p-2.5 text-xs sm:grid-cols-2">
                       <div>
-                        <span className="text-slate-500">Hiện tại: </span>
-                        <span className="font-medium text-red-700">{issue.current_value}</span>
+                        <span className="text-muted-foreground">Hiện tại: </span>
+                        <span className="font-medium text-danger">{issue.current_value}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500">Chuẩn: </span>
-                        <span className="font-medium text-emerald-700">{issue.expected_value}</span>
+                        <span className="text-muted-foreground">Chuẩn: </span>
+                        <span className="font-medium text-success">{issue.expected_value}</span>
                       </div>
                     </div>
                   </article>

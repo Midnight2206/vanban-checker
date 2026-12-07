@@ -1,0 +1,13 @@
+{
+  "name": "Văn bản Checker",
+  "short_name": "Văn bản",
+  "icons": [
+    { "src": "/midnight_favicon_16x16.png", "sizes": "16x16", "type": "image/png" },
+    { "src": "/midnight_favicon_32x32.png", "sizes": "32x32", "type": "image/png" },
+    { "src": "/midnight_favicon_180x180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/midnight_favicon_512x512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "theme_color": "#1E40AF",
+  "background_color": "#f8fafc",
+  "display": "standalone"
+}

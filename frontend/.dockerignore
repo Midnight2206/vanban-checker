@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+build
+dist
+.git
+*.md
+.env
+.env.*
+!.env.example

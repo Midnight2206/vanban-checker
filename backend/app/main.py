@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -11,12 +12,19 @@ from app.engine.fixer import fix_docx_bytes
 from app.standards import get_standard, list_standards
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
+_DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+def cors_origins() -> list[str]:
+    raw = os.environ.get("CORS_ORIGINS", _DEFAULT_CORS_ORIGINS)
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
 
 app = FastAPI(title="Văn bản Checker API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

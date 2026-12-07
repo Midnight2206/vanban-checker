@@ -1,0 +1,25 @@
+---
+description: Kiến trúc đã duyệt — TypeScript ở frontend, Prisma chỉ cho service Node
+alwaysApply: true
+---
+
+# Kiến trúc đã duyệt
+
+Frontend là Next.js + TypeScript (Tailwind, shadcn/ui, Zustand, TanStack Query). Frontend gọi FastAPI. Frontend không nối PostgreSQL và không import Prisma.
+
+Backend chính là FastAPI: business logic, Pydantic, SQLAlchemy 2.0, module theo domain. Ghi dữ liệu nghiệp vụ của app này chỉ qua FastAPI. Migration schema đó do Alembic.
+
+Prisma chỉ có trong service Node (process server riêng). Dùng TypeScript ở frontend và ở service Node đó.
+
+```typescript
+// ❌ Trong Next.js — đừng mở database
+import { PrismaClient } from "@prisma/client";
+
+// ✅ Next.js gọi FastAPI
+const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/analyze`, {
+  method: "POST",
+  body: form,
+});
+```
+
+Alembic và Prisma không sửa cùng một bảng. Schema, migration và API contract đi trong cùng một thay đổi được review. Không thêm thư viện ngoài stack này khi chưa nêu lý do và chưa ghim version.
