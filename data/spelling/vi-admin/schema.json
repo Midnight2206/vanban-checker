@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vanban-checker.local/schemas/spelling-catalog-0.1.0.json",
+  "title": "Vietnamese administrative orthography catalog",
+  "description": "Owned reference data for a future spelling check. Not an engine, not a word list, and not a license to change the user's text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "catalog_id",
+    "language",
+    "scope",
+    "status",
+    "owner",
+    "disposition",
+    "description",
+    "sources",
+    "groups",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "catalog_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "language": { "const": "vi" },
+    "scope": { "const": "administrative-documents" },
+    "status": { "const": "starter" },
+    "owner": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "disposition": { "const": "reference" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/group" }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "issuer",
+        "issued_on",
+        "locator_read",
+        "url",
+        "accessed_on",
+        "scope_note"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "issuer": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "issued_on": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "published_in": { "type": "string", "maxLength": 200 },
+        "locator_read": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "accessed_on": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "scope_note": { "type": "string", "minLength": 1, "maxLength": 600 }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "enum": [
+            "place-name-capitalization",
+            "capitalization-after-punctuation",
+            "punctuation-placement"
+          ]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 }
+      }
+    },
+    "example": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "text"],
+      "properties": {
+        "role": { "enum": ["quoted", "illustration"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "note": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "group",
+        "certainty",
+        "disposition",
+        "applies_when",
+        "statement",
+        "source_ids",
+        "source_locator"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(?:[.][a-z0-9-]+)+$" },
+        "group": {
+          "enum": [
+            "place-name-capitalization",
+            "capitalization-after-punctuation",
+            "punctuation-placement"
+          ]
+        },
+        "certainty": { "enum": ["established", "uncertain"] },
+        "disposition": { "const": "reference" },
+        "applies_when": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "statement": { "type": "string", "minLength": 1, "maxLength": 700 },
+        "source_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+        },
+        "source_locator": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "source_quote": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "examples": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/example" }
+        },
+        "open_questions": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "certainty": { "const": "uncertain" } },
+            "required": ["certainty"]
+          },
+          "then": {
+            "required": ["open_questions"],
+            "properties": { "open_questions": { "minItems": 1 } }
+          }
+        }
+      ]
+    }
+  }
+}
