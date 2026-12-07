@@ -31,9 +31,13 @@ ND30_2020 = DocumentStandard(
     body_size_pt_min=13.0,
     body_size_pt_max=14.0,
     body_size_pt_default=14.0,
+    # Phần I, Mục II, khoản 6, điểm e: khoảng cách giữa các dòng tối thiểu là dòng đơn,
+    # tối đa là 1,5 lines. 1.15 is the existing fixer default inside that range.
+    # The decree does not name 1.15; do not replace it without asking.
     line_spacing_min=1.0,
     line_spacing_max=1.5,
     line_spacing_default=1.15,
+    line_spacing_reference=f"{_APPENDIX}, Phần I, Mục II, khoản 6, điểm e",
     space_after_pt_min=6.0,
     space_after_pt_default=6.0,
     first_line_indent_mm_min=10.0,

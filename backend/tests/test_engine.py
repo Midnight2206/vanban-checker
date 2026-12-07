@@ -3,7 +3,7 @@ from __future__ import annotations
 from io import BytesIO
 
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.oxml.ns import qn
 from docx.shared import Cm, Mm, Pt
 
@@ -166,3 +166,186 @@ def test_date_span_counts_a_tab_in_paragraph_text():
     assert text[issue.start : issue.end] == "ngày 5 tháng 2 năm 2026"
     assert issue.start > text.index("\t")
     assert issue.end - issue.start < len(text)
+
+
+# Phụ lục I, Phần I, Mục II, khoản 6, điểm e: dòng đơn (1.0) đến 1,5 lines (1.5).
+_LINE_SPACING_REFERENCE = "Phụ lục I, Nghị định 30/2020/NĐ-CP, Phần I, Mục II, khoản 6, điểm e"
+_BODY_SENTENCE = "Cơ quan hoàn thành báo cáo quý này theo đúng nội dung được giao."
+_NATIONAL_NAME = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM"
+
+
+def _a4(doc: Document) -> None:
+    section = doc.sections[0]
+    section.page_width = Mm(210)
+    section.page_height = Mm(297)
+    section.top_margin = Mm(20)
+    section.bottom_margin = Mm(20)
+    section.left_margin = Mm(30)
+    section.right_margin = Mm(15)
+
+
+def _body_paragraph(doc: Document, text: str):
+    paragraph = doc.add_paragraph(text)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    paragraph.paragraph_format.first_line_indent = Mm(12.7)
+    paragraph.paragraph_format.space_after = Pt(6)
+    _set_times(paragraph.runs[0], 14)
+    return paragraph
+
+
+def _save(doc: Document) -> bytes:
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def _line_spacing_issues(data: bytes):
+    standard = get_standard("nd30_2020")
+    result = analyze_docx_bytes(data, "gian-dong.docx", standard)
+    return [issue for issue in result.issues if issue.rule_id == "line_spacing"], result
+
+
+def test_nd30_line_spacing_quotes_single_through_one_and_a_half():
+    """Breaks if the range drifts from điểm e, or if the existing 1.15 default is rewritten."""
+    standard = get_standard("nd30_2020")
+    # Dòng đơn = 1.0, tối đa 1,5 lines = 1.5. The decree does not name 1.15.
+    assert (standard.line_spacing_min, standard.line_spacing_max, standard.line_spacing_default) == (1.0, 1.5, 1.15)
+    assert standard.line_spacing_reference == _LINE_SPACING_REFERENCE
+
+
+def test_bqp_line_spacing_keeps_the_183_reference():
+    """Breaks if the military pack is relabeled 68 or given the NĐ 30 line-spacing clause."""
+    standard = get_standard("bqp_183_2020")
+    assert standard.id == "bqp_183_2020"
+    assert "183/2020" in standard.reference
+    assert "68/2023" not in standard.reference
+    assert standard.line_spacing_reference == ""
+    assert (standard.line_spacing_min, standard.line_spacing_max, standard.line_spacing_default) == (1.0, 1.5, 1.15)
+    doc = Document()
+    _a4(doc)
+    paragraph = _body_paragraph(doc, _BODY_SENTENCE)
+    paragraph.paragraph_format.line_spacing = 2.0
+    result = analyze_docx_bytes(_save(doc), "bqp.docx", standard)
+    issues = [issue for issue in result.issues if issue.rule_id == "line_spacing"]
+    assert len(issues) == 1
+    assert issues[0].reference == standard.reference
+    assert "điểm e" not in issues[0].reference
+
+
+def test_body_line_spacing_of_2_warns_once():
+    """Breaks if double spacing on a body paragraph is accepted."""
+    doc = Document()
+    _a4(doc)
+    paragraph = _body_paragraph(doc, _BODY_SENTENCE)
+    paragraph.paragraph_format.line_spacing = 2.0
+    issues, _ = _line_spacing_issues(_save(doc))
+    assert len(issues) == 1
+    issue = issues[0]
+    assert issue.category == "paragraph"
+    assert issue.severity == "warning"
+    assert issue.component == "body"
+    assert issue.auto_fixable is True
+    assert issue.paragraph_index == 1
+    assert issue.reference == _LINE_SPACING_REFERENCE
+    assert "2" in issue.current_value
+    assert "pt" not in issue.current_value.lower()
+    assert "1.0" in issue.expected_value
+    assert "1.5" in issue.expected_value
+
+
+def test_body_multiple_line_spacing_above_one_and_a_half_warns():
+    """Breaks if only the double-spacing preset is checked and another multiple is skipped."""
+    doc = Document()
+    _a4(doc)
+    paragraph = _body_paragraph(doc, _BODY_SENTENCE)
+    paragraph.paragraph_format.line_spacing = 3.0
+    issues, _ = _line_spacing_issues(_save(doc))
+    assert len(issues) == 1
+    assert issues[0].component == "body"
+    assert "3" in issues[0].current_value
+    assert "pt" not in issues[0].current_value.lower()
+
+
+def test_body_line_spacing_of_1_and_1_5_is_allowed():
+    """Breaks if single or 1.5-line body spacing is reported."""
+    for spacing in (1.0, 1.5):
+        doc = Document()
+        _a4(doc)
+        paragraph = _body_paragraph(doc, _BODY_SENTENCE)
+        paragraph.paragraph_format.line_spacing = spacing
+        issues, _ = _line_spacing_issues(_save(doc))
+        assert issues == []
+
+
+def test_fix_line_spacing_sets_default_multiple_and_keeps_wording():
+    """Breaks if the fixer leaves double spacing, rewrites the sentence, or restyles the quốc hiệu."""
+    doc = Document()
+    _a4(doc)
+    name = doc.add_paragraph(_NATIONAL_NAME)
+    name.paragraph_format.line_spacing = 2.0
+    _set_times(name.runs[0], 13)
+    body = _body_paragraph(doc, _BODY_SENTENCE)
+    body.paragraph_format.line_spacing = 2.0
+    standard = get_standard("nd30_2020")
+    fixed = fix_docx_bytes(_save(doc), standard, {"line_spacing"})
+    after = Document(BytesIO(fixed))
+
+    assert after.paragraphs[0].text == _NATIONAL_NAME
+    assert after.paragraphs[0].runs[0].text == _NATIONAL_NAME
+    assert after.paragraphs[0].paragraph_format.line_spacing == 2.0
+    assert after.paragraphs[0].paragraph_format.line_spacing_rule == WD_LINE_SPACING.DOUBLE
+
+    assert after.paragraphs[1].text == _BODY_SENTENCE
+    assert after.paragraphs[1].runs[0].text == _BODY_SENTENCE
+    body_format = after.paragraphs[1].paragraph_format
+    assert body_format.line_spacing_rule == WD_LINE_SPACING.MULTIPLE
+    assert body_format.line_spacing == 1.15
+
+    again, result = _line_spacing_issues(fixed)
+    assert again == []
+    assert result.roles[0] == "national_name"
+    assert result.roles[1] == "body"
+
+
+def test_national_name_line_spacing_is_not_checked():
+    """Breaks if quốc hiệu spacing is judged with the body rule."""
+    doc = Document()
+    _a4(doc)
+    name = doc.add_paragraph(_NATIONAL_NAME)
+    name.paragraph_format.line_spacing = 2.0
+    _set_times(name.runs[0], 13)
+    issues, result = _line_spacing_issues(_save(doc))
+    assert result.roles == ["national_name"]
+    assert issues == []
+
+
+def test_exact_and_at_least_line_spacing_warns_without_a_multiple():
+    """Breaks if a fixed line height is divided into a multiple and then accepted."""
+    # Exactly 14pt is about 1.17 lines, and at least 12pt is one line, if someone divides by 12pt.
+    doc = Document()
+    _a4(doc)
+    exact = _body_paragraph(doc, _BODY_SENTENCE)
+    exact.paragraph_format.line_spacing = Pt(14)
+    at_least = _body_paragraph(doc, "Đoàn đã nộp đủ hồ sơ đúng hạn theo yêu cầu.")
+    at_least.paragraph_format.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
+    at_least.paragraph_format.line_spacing = Pt(12)
+    raw = _save(doc)
+    issues, _ = _line_spacing_issues(raw)
+    assert len(issues) == 2
+    by_index = {issue.paragraph_index: issue for issue in issues}
+    assert by_index[1].current_value == "Cố định 14pt"
+    assert "1.17" not in by_index[1].current_value
+    assert "1.0" not in by_index[1].current_value
+    assert by_index[2].current_value == "Tối thiểu 12pt"
+    assert "1.0" not in by_index[2].current_value
+    assert "1.0" in by_index[1].expected_value and "1.5" in by_index[1].expected_value
+    assert by_index[1].reference == _LINE_SPACING_REFERENCE
+
+    standard = get_standard("nd30_2020")
+    fixed = fix_docx_bytes(raw, standard, {"line_spacing"})
+    after = Document(BytesIO(fixed))
+    assert after.paragraphs[0].text == _BODY_SENTENCE
+    assert after.paragraphs[1].text == "Đoàn đã nộp đủ hồ sơ đúng hạn theo yêu cầu."
+    for paragraph in after.paragraphs:
+        assert paragraph.paragraph_format.line_spacing_rule == WD_LINE_SPACING.MULTIPLE
+        assert paragraph.paragraph_format.line_spacing == 1.15
