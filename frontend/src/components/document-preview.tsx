@@ -36,6 +36,15 @@ function markSlot(issue: SpotIssue): "top" | "bottom" {
 
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
+const READABLE_PAGE_PX = 460;
+const WIDE_PAGE_CAP_PX = 640;
+
+function fitA4Width(frameWidth: number, frameHeight: number): number {
+  if (frameWidth <= 0 || frameHeight <= 0) return 0;
+  const fitted = Math.min(frameWidth, frameHeight * (A4_WIDTH_MM / A4_HEIGHT_MM));
+  const width = fitted >= READABLE_PAGE_PX || frameWidth < READABLE_PAGE_PX ? fitted : Math.min(frameWidth, WIDE_PAGE_CAP_PX);
+  return Math.floor(width);
+}
 
 export interface WordPage {
   page: number;
@@ -328,20 +337,20 @@ export function DocumentPreview({
   useLayoutEffect(() => {
     const node = frameRef.current;
     if (!node) return;
-    const measure = () => setFrame({ width: node.clientWidth, height: node.clientHeight });
+    // The slot is the viewport. Measuring the sheet itself fed its height
+    // back into the next scale and the page resized forever.
+    const measure = () => {
+      const width = Math.floor(node.clientWidth);
+      const height = Math.floor(node.clientHeight);
+      setFrame((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
 
-  const pageWidth = useMemo(() => {
-    if (frame.width <= 0) return 0;
-    const availH = Math.max(0, frame.height - 56);
-    const fitted = availH > 0 ? Math.min(frame.width, availH * (A4_WIDTH_MM / A4_HEIGHT_MM)) : frame.width;
-    if (fitted >= 460 || frame.width < 460) return fitted;
-    return Math.min(frame.width, 640);
-  }, [frame.height, frame.width]);
+  const pageWidth = useMemo(() => fitA4Width(frame.width, frame.height), [frame.height, frame.width]);
 
   const wordPages = pages.length > 0 ? pages : [{ page: 1, paragraph_index: 1, start: 0, section_index: 1 }];
   const pageCount = wordPages.length;
@@ -451,8 +460,8 @@ export function DocumentPreview({
   }
 
   return (
-    <div ref={stageRef} className="flex min-h-full flex-col gap-2 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
-      <div ref={frameRef} className="relative flex min-h-0 flex-1 items-start justify-center">
+    <div ref={stageRef} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
+      <div ref={frameRef} className="preview-slot">
         {pageWidth > 0 ? (
           <article
             key={safePage}
