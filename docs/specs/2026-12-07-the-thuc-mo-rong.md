@@ -51,7 +51,7 @@ Giữ nguyên, không mở lại trong tài liệu này:
 Khánh chốt thêm, cùng ngày:
 
 - Bộ quân sự dùng Thông tư 68/2023/TT-BQP, thay Thông tư 183/2020/TT-BQP trong kế hoạch. Số liệu chỉ ghi sau khi đối chiếu bản gốc. Không bịa số điều.
-- Ba bộ P1 là Hướng dẫn 05-HD/VPTW, Quyết định 207/QĐ-MTTW-BTT, Hướng dẫn 29-HD/TWĐTN-VP. Khánh gửi bản gốc. Thông số để trống đến lúc đó. Không điền số từ nguồn thứ cấp.
+- Ba bộ P1 là Hướng dẫn 05-HD/VPTW, Quyết định 207/QĐ-MTTW-BTT, Hướng dẫn 29-HD/TWĐTN-VP. Mặt trận và Đảng đã có bảng thông số từ bản gốc. Đoàn vẫn chờ bản gốc.
 - Chính tả dùng từ điển của dự án, một danh sách từ nằm trong repo, làm sau P1. Không phụ thuộc từ điển bên ngoài.
 - Hồ sơ cơ quan của người đã đăng nhập nằm trên server. Khách lưu IndexedDB. Có đăng nhập tối thiểu và bước đưa hồ sơ khách vào tài khoản khi người dùng chọn. Việc này cuối P1, trước các mục P2 còn mở.
 - Gợi ý trong app: văn bản mẫu và một dòng trạng thái rỗng. Không có bài hướng dẫn.
@@ -75,7 +75,7 @@ Cách 2 là lựa chọn của planner. Khánh sửa được khi duyệt spec n
 | `page-numbers` | Số trang ở đầu trang | `component-roles` |
 | `bqp-circular` | Thay bộ 183 bằng Thông tư 68/2023/TT-BQP | Bản thông tư gốc trước khi giữ hoặc sửa số |
 | `side-by-side` | Trang gốc cạnh trang đã sửa | API `/api/fix` và `/api/analyze` hiện có |
-| `rule-packs` | HD 05, QĐ 207, HD 29 kế thừa NĐ 30 | `component-roles`, và bản gốc Khánh gửi |
+| `rule-packs` | QĐ 207 và HD 05 đã có số; HD 29 vẫn chờ bản gốc | `component-roles` |
 | `legal-warnings` | Cảnh báo dẫn chiếu hết hiệu lực, tên cơ quan cũ | Bản gốc của từng dòng dữ liệu |
 | `pdf-paste` | PDF và dán chữ | Duyệt thư viện PDF trước khi thêm |
 | `word-comments` | Xuất lỗi thành chú thích Word | Offset hiện có |
@@ -85,7 +85,7 @@ Cách 2 là lựa chọn của planner. Khánh sửa được khi duyệt spec n
 
 Thứ tự P0: `component-roles` → `line-spacing` → `page-numbers`. Ba task này sửa `analyzer.py` và `fixer.py`, làm tuần tự, và không sửa `bqp.py`. `bqp-circular` là task P0 riêng: chỉ chạy khi có bản Thông tư 68 gốc, không chặn ba task trên. `side-by-side` làm sau spec ngắn của designer; phần khung hai tờ có thể song song với giãn dòng vì không cần luật mới để vẽ hai tờ. Nhãn nhóm "Thành phần" trên giao diện chờ field category mới.
 
-P1 làm sau khi P0 được duyệt và `component-roles` đã vào mã. `rule-packs` chờ bản gốc, không chờ chọn lại tên văn bản. Trong P1, `legal-warnings`, `word-comments`, `samples-tips` không chung file với nhau thì làm song song. Hồ sơ khách trên IndexedDB làm sau `component-roles`. Đăng nhập và hồ sơ server là task cuối P1. `pdf-paste` sau khi security-auditor chấp nhận thư viện PDF; dán chữ không cần thư viện đó. `spelling` không nằm trong P1.
+P1 làm sau khi P0 được duyệt và `component-roles` đã vào mã. `rule-packs` của Mặt trận và Đảng dùng bảng ở dưới; Đoàn không có số cho đến khi có bản gốc. Bốn chỗ lệch trong bảng là quyết định mở, task không được tự chọn. Trong P1, `legal-warnings`, `word-comments`, `samples-tips` không chung file với nhau thì làm song song. Hồ sơ khách trên IndexedDB làm sau `component-roles`. Đăng nhập và hồ sơ server là task cuối P1. `pdf-paste` sau khi security-auditor chấp nhận thư viện PDF; dán chữ không cần thư viện đó. `spelling` không nằm trong P1.
 
 ## P0
 
@@ -160,7 +160,9 @@ File: `backend/app/standards/base.py`, `backend/app/standards/nd30_2020.py`, `ba
 
 Owner: implementer. Review test: test-engineer. Security-auditor không bắt buộc vì không thêm lối vào mới.
 
-Khánh đã chọn bộ quân sự là Thông tư 68/2023/TT-BQP, thay Thông tư 183/2020/TT-BQP. Id mới `bqp_68_2023`. Id `bqp_183_2020` rời `STANDARDS_REGISTRY`. PR tài liệu này không sửa mã.
+Khánh đã chọn bộ quân sự là Thông tư 68/2023/TT-BQP, thay Thông tư 183/2020/TT-BQP. Id mới `bqp_68_2023`. Id `bqp_183_2020` rời `STANDARDS_REGISTRY`. Sửa mã của việc này là một PR code riêng, không phải PR tài liệu này.
+
+Ghi chú khi đọc bản Thông tư 68: văn bản không nhắc Thông tư 183/2020/TT-BQP, và câu thay thế đang thấy là Thông tư 22/2021/TT-BQP. PR code phải chép đúng câu đó từ bản gốc trước khi ghi vào module. PR tài liệu không điền số của Thông tư 68 vào `bqp.py`.
 
 Di chuyển lời trích và id ở các chỗ đang gắn 183:
 
@@ -224,19 +226,75 @@ Mỗi mục dưới đây là một vòng plan → implement sau khi P0 xong. Ch
 
 ### `rule-packs`
 
-Owner: implementer viết module và test sau khi bản gốc nằm trong gói việc. Test-engineer soi test có trích đúng số. Frontend-engineer chỉ sửa chữ trên select.
+Owner: implementer viết module và test. Test-engineer soi test có trích đúng số. Frontend-engineer chỉ sửa chữ trên select. PR tài liệu này không viết luật vào engine.
 
-Khánh đã chọn ba văn bản và sẽ gửi bản gốc. Tên đã chốt, thông số chưa có:
+Ba bộ là module Python kế thừa `ND30_2020`, chỉ ghi đè trường có trích dẫn. Trích đầy đủ hơn nằm ở `docs/sources/`. Không lấy câu chữ từ phần mềm khác.
 
-- Hướng dẫn 05-HD/VPTW
-- Quyết định 207/QĐ-MTTW-BTT
-- Hướng dẫn 29-HD/TWĐTN-VP
+#### Mặt trận — Quyết định 207/QĐ-MTTW-BTT ngày 29/8/2025
 
-Ba bộ là module trong `backend/app/standards/`, gọi hàm kế thừa từ `ND30_2020`, chỉ ghi đè trường mà bản gốc quy định khác. Ngày ban hành, lề, cỡ chữ, câu tiêu đề, quốc hiệu có còn hay không: để trống đến khi đọc đúng file Khánh gửi. Không điền từ bài viết, trang luật thứ cấp, hay phần mềm khác. Registry và `GET /api/standards` tự liệt kê. `FALLBACK_STANDARDS` trong `frontend/src/app/page.tsx` cập nhật cho khớp.
+Ban Thường trực Ủy ban Trung ương MTTQ Việt Nam. Có hiệu lực từ ngày ký. Điều 2 thay Quyết định 2260/QĐ-MTTW-BTT ngày 05/11/2018. Phạm vi: Ủy ban MTTQ các cấp (Điều 1).
 
-Xong khi: mỗi bộ có id ổn định; chưa có bản gốc thì task không merge số; khi đã có bản, mọi số ghi đè có dòng trích chép từ file đó và test so đúng số đó với hằng số; số không ghi đè bằng NĐ 30; analyzer chạy vai đoạn trên bộ đó.
+Khác NĐ 30 ở những điểm đã đọc được, không chờ chọn:
 
-File: `backend/app/standards/base.py` (hàm kế thừa), `backend/app/standards/dang_hd05.py`, `mat_tran_qd207.py`, `doan_hd29.py`, `backend/app/standards/__init__.py`, `backend/tests/test_standards_packs.py`, `frontend/src/app/page.tsx` (chỉ danh sách fallback).
+| Thành phần | Giá trị ghi đè | Nguồn |
+|---|---|---|
+| Lề trái | 28–35 mm (trên, dưới 20–25; phải 15–20, cùng khoảng NĐ 30) | Điều 17 khoản 3 |
+| Tên cơ quan ban hành | In hoa, cỡ 14, đứng, đậm; đường kẻ dưới dài bằng dòng chữ, không dùng underline | Điều 18 khoản 2.2 |
+| Tên loại | In hoa, cỡ 15 hoặc 16, đứng, đậm | Điều 18 khoản 5.3 |
+| Số văn bản | Từ 01 cho mỗi loại, liên tục trong một nhiệm kỳ Đại hội; con số in đậm; dưới 10 thêm 0 | Điều 18 khoản 3.1 và 3.3 |
+| Số trang | Chữ số Ả Rập, đứng, giữa chiều ngang, trong phần lề dưới. Có thể hiện từ trang 1 hoặc từ trang 2 | Điều 17 khoản 5 |
+| Ký hiệu cơ quan | MTTW cho Trung ương, MTTQ cho địa phương, rồi UB, BTT, VP… Ví dụ `Số: 12/HD-MTTW-BTT` | Điều 18 khoản 3.2 |
+| Quyền hạn ký | TM., Q., KT., TL., TUQ. Dòng quyền hạn in hoa, cỡ 14, đứng, không đậm | Điều 18 khoản 7 |
+| Nơi nhận | Nhãn cỡ 12, nghiêng, đậm; danh sách cỡ 11 | Điều 18 khoản 9.2 |
+
+Ký hiệu tên loại theo Phụ lục V, không dùng bảng của NĐ 30: QĐ, QĐi (quy định ban hành trực tiếp), TT, HD, TB, TTr, NQ, KH, CT (chương trình công tác), BB, BC, ĐA, DA, SL, GT, GM, QC, QCPH. Công văn không dùng ký hiệu thể loại. PL V in `/ĐA` không có gạch cuối; ghi nhận lỗi in, không suy ra thêm ký hiệu.
+
+Nội dung vẫn cỡ 14, thụt 1,27 cm, cách đoạn 6 pt, giãn dòng từ single đến 1,5. Quốc hiệu 13 hoặc 14, đậm; tiêu ngữ cỡ 14, đậm. Phông Times New Roman.
+
+#### Đảng — Quyết định 399-QĐ/TW ngày 09/01/2026 và Hướng dẫn 05-HD/VPTW ngày 27/5/2026
+
+QĐ 399 của Ban Bí thư quy định thể loại, thẩm quyền và thành phần thể thức. Điều 19 giao Văn phòng Trung ương hướng dẫn kỹ thuật. HD 05 là hướng dẫn đó, hiệu lực từ ngày ký, Phần III mục 1 thay Hướng dẫn 36-HD/VPTW ngày 04/3/2018. QĐ 399 không có số lề, cỡ chữ hay giãn dòng. Mọi số trình bày lấy từ HD 05.
+
+Thành phần bắt buộc, Điều 15 QĐ 399, chín mục: tiêu đề "ĐẢNG CỘNG SẢN VIỆT NAM"; tên cơ quan; số và ký hiệu; địa danh và ngày; tên loại và trích yếu; nội dung; quyền hạn, chức vụ, họ tên và chữ ký; dấu; nơi nhận. Không có quốc hiệu và tiêu ngữ. Thành phần thêm, Điều 16, do người ký quyết định: phụ lục, dấu mật, dấu khẩn, chỉ dẫn lưu hành hoặc dự thảo, ký hiệu người soạn và số bản, thông tin liên hệ.
+
+Khác NĐ 30 ở những điểm HD 05 đã nêu:
+
+| Thành phần | Giá trị ghi đè | Nguồn HD 05 |
+|---|---|---|
+| Tiêu đề | "ĐẢNG CỘNG SẢN VIỆT NAM", in hoa, cỡ 15, đứng, đậm; kẻ ngang dài bằng tiêu đề | Mục I.1.2 |
+| Tên cơ quan | In hoa, cỡ 14, đứng, đậm; dưới có dấu `*`, không kẻ gạch | Mục I.2.2 |
+| Lề mặt trước | Trên 20 mm, dưới 20 mm, trái 30 mm, phải 15 mm, cố định. Mặt sau khi in hai mặt: trái 15, phải 30 | Mục IV.4.1 và IV.4.2 |
+| Số, ký hiệu | Dạng `Số 127-QĐ/TW`: gạch nối giữa số và ký hiệu, không có dấu hai chấm sau "Số"; cỡ 14, đứng. Số từ 01 theo từng loại trong một nhiệm kỳ cấp ủy | Mục I.3.1.1 và I.3.2 |
+| Tên loại | In hoa, cỡ 15–16, đứng, đậm. Công văn không ghi tên loại | Mục I.5 |
+| Trích yếu | Cỡ 14–15, đứng, đậm; dưới có `-----` | Mục I.5.2.1 |
+| Nội dung | Căn đều hai lề, cỡ 14–15, thụt khoảng 10 mm, cách đoạn tối thiểu 6 pt, giãn dòng Exactly 18–22 pt | Mục I.6.2.2 |
+| Quyền hạn ký | T/M, K/T, T/L, có gạch chéo. Dòng quyền hạn cỡ 14, đậm. Chức vụ cỡ 14, không đậm. Không ghi quân hàm | Mục I.7 |
+| Nơi nhận | Nhãn cỡ 14, đứng, có gạch chân. Danh sách cỡ 12 | Mục I.9.2 |
+| Số trang | Cỡ 14, đứng, giữa, cách mép trên 10 mm, không hiện trang 1 | Mục IV.5 |
+| Dấu bản sao giấy | Khung 80×50 mm, mực đỏ; dòng tiêu đề cỡ 13, đậm | Phụ lục 3 |
+
+Ký hiệu HD 05 nêu rõ: Quyết định và Quy định cùng là QĐ; Chỉ thị CT; Chương trình CTr; Thông tri TT; Tờ trình TTr. Bản sao dùng BS. Không có bảng viết tắt đầy đủ cho mọi tên loại.
+
+Danh mục thể loại và thẩm quyền nằm trong QĐ 399 Điều 5–13. P1 ghi danh mục đó vào module. Chưa báo "sai thẩm quyền": nhận diện chủ thể ký chưa đủ chắc để gắn lỗi.
+
+Quân ủy Trung ương và Đảng ủy Công an Trung ương được HD 05, Phần III mục 2, cho phép cụ thể hóa riêng. Bản cụ thể hóa chưa có trong gói nguồn. Bộ Đảng không áp các điểm đó.
+
+#### Đoàn — Hướng dẫn 29-HD/TWĐTN-VP
+
+Chưa có bản gốc trong gói Khánh gửi. Không ghi lề, cỡ chữ, câu tiêu đề, ngày ban hành. Module chưa được tạo cho đến khi có file. Không điền số từ nguồn khác.
+
+#### Chưa chọn
+
+Bốn chỗ sau lệch nhau hoặc chưa được văn bản chốt. Task triển khai không gán một giá trị. Luật cỡ chữ tương ứng không chạy cho đến khi Khánh chọn. Các số đã chốt ở bảng trên vẫn chạy.
+
+1. QĐ 207, cỡ số và ký hiệu: lời văn Điều 18 khoản 3.3 ghi 13; Phụ lục III ghi 14.
+2. QĐ 207, cỡ số trang: lời văn Điều 17 khoản 5 ghi 13–14; Phụ lục III ghi 14. Vị trí lề dưới đã chốt, chỉ cỡ chữ còn mở.
+3. QĐ 207, cỡ khối địa chỉ, email, điện thoại trên công văn: lời văn Điều 18 khoản 13 ghi 11–12; Phụ lục III ghi 11.
+4. HD 05 không liệt kê hết ký hiệu tên loại. TB có thể ra từ Thông báo hoặc Tuyên bố. CL có thể ra từ Cương lĩnh hoặc Chiến lược. Không suy bảng còn lại thành luật. Ký hiệu năm cặp đã nêu ở trên thì được dùng.
+
+Xong khi: module Mặt trận và Đảng ghi đúng các dòng đã chốt, test so hằng số với câu trích; bốn mục chưa chọn không có một cỡ chữ duy nhất trong code; không có file Đoàn mang số; `GET /api/standards` trả hai id mới cùng hai bộ cũ.
+
+File: `backend/app/standards/base.py`, `dang_hd05.py`, `mat_tran_qd207.py`, `__init__.py`, `backend/tests/test_standards_packs.py`, `frontend/src/app/page.tsx` (chỉ fallback). Không tạo `doan_hd29.py` trong task này.
 
 ### `legal-warnings`
 
@@ -246,7 +304,13 @@ Bảng nhỏ do dự án lập: mã trích dẫn đã bị thay, tên cơ quan c
 
 Mức cảnh báo, `auto_fixable` false. Fixer không đổi tên cơ quan và không đổi câu trích dẫn. Đó là đổi chữ.
 
-Một dòng sản phẩm chỉ được thêm khi điều khoản thay thế được đọc trên bản gốc. Không lấy dòng từ nguồn thứ cấp. Bảng có thể phát hành rỗng.
+Một dòng sản phẩm chỉ được thêm khi điều khoản thay thế được đọc trên bản gốc. Ba dòng sau đã có câu trong bản Khánh gửi, task được phép ghi:
+
+- Quyết định 2260/QĐ-MTTW-BTT ngày 05/11/2018, thay bằng Quyết định 207/QĐ-MTTW-BTT, Điều 2.
+- Hướng dẫn 36-HD/VPTW ngày 04/3/2018, thay bằng Hướng dẫn 05-HD/VPTW, Phần III mục 1. QĐ 207 dẫn ngày khác cho cùng số hiệu 36; không gộp hai ngày thành một dòng.
+- Quyết định 66-QĐ/TW ngày 06/02/2017 và Quyết định 223-QĐ/TW ngày 06/3/2020, thay bằng Quyết định 399-QĐ/TW, Điều 18 khoản 2.
+
+Không lấy thêm dòng từ nguồn thứ cấp. Ngoài các dòng này, bảng có thể để trống.
 
 Xong khi: test với một dòng fixture tạo một cảnh báo đúng offset câu trích; fix không đổi câu đó; trích dẫn không có trong bảng thì không có issue.
 
@@ -378,7 +442,7 @@ Frontend không có ESLint. Không thêm linter trong các task của spec này.
 - `frontend/src/app/page.tsx` — trang làm việc.
 - `frontend/src/components/document-preview.tsx` — một tờ A4.
 - `frontend/src/lib/read-docx.ts` — đọc `word/document.xml` trên trình duyệt.
-- `docs/specs/`, `docs/plans/`, `docs/decisions/`.
+- `docs/specs/`, `docs/plans/`, `docs/decisions/`, `docs/sources/` (trích thông số P1).
 
 ## Code style
 
@@ -391,7 +455,8 @@ DANG_HD05 = inherit(
     ND30_2020,
     id="dang_hd05",
     short_name="HD 05-HD/VPTW",
-    reference="",  # chép từ bản gốc khi Khánh gửi, không điền trước
+    reference="Hướng dẫn 05-HD/VPTW ngày 27/5/2026, mục IV.4.1",
+    requires_national_motto=False,
 )
 ```
 
@@ -447,9 +512,16 @@ P2 ở mục riêng. Trong P0 còn để ngoài: vẽ đầu trang lên tờ A4,
 ## Đã chốt
 
 1. Bộ quân sự: Thông tư 68/2023/TT-BQP thay Thông tư 183/2020/TT-BQP. Số và số điều chỉ sau bản gốc.
-2. Ba bộ P1 giữ đúng tên đã chọn. Thông số chờ file Khánh gửi.
+2. Ba bộ P1 giữ đúng tên. Mặt trận và Đảng có bảng thông số. Đoàn chưa có bản gốc nên chưa có số.
 3. Từ điển chính tả là danh sách của dự án trong repo, làm sau P1.
 4. Hồ sơ người đăng nhập trên server; khách dùng IndexedDB; cuối P1 có đăng nhập tối thiểu và import khi người dùng chọn.
 5. Văn bản mẫu và một dòng trạng thái rỗng. Không bài hướng dẫn.
 
-Còn chờ bản gốc, không phải chọn lại hướng: Thông tư 68 trước khi sửa số trong `bqp.py`; ba file P1 trước khi ghi thông số bộ đó.
+Sửa mã Thông tư 68 là PR code riêng. PR này chỉ ghi chú rằng bản đã đọc không nhắc Thông tư 183 và đang thấy câu thay thế Thông tư 22/2021.
+
+Còn chờ bản gốc: Hướng dẫn 29-HD/TWĐTN-VP. Chưa chọn, và không được tự chọn khi code:
+
+1. QĐ 207: cỡ số ký hiệu 13 (lời văn) hay 14 (Phụ lục III).
+2. QĐ 207: cỡ số trang 13–14 (lời văn) hay 14 (Phụ lục III).
+3. QĐ 207: cỡ khối liên hệ 11–12 (lời văn) hay 11 (Phụ lục III).
+4. HD 05: ký hiệu TB và CL chưa phân biệt được tên loại. Không lập bảng viết tắt đầy đủ bằng suy đoán.

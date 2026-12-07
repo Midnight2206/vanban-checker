@@ -167,7 +167,7 @@ Ghi vào test giá trị lấy từ hằng số chuẩn sau khi hằng số đã
 
 ### Task P0-4: Thay bộ quân sự bằng Thông tư 68/2023/TT-BQP
 
-**Owner:** implementer. Sau đó test-engineer. Khánh đã chọn thay 183 bằng 68. Task này không chạy trong PR tài liệu.
+**Owner:** implementer. Sau đó test-engineer. Khánh đã chọn thay 183 bằng 68. Việc sửa mã là một PR code riêng, không nằm trong PR tài liệu này. Ghi chú nguồn: Thông tư 68 không nhắc 183; câu thay thế đang thấy là Thông tư 22/2021/TT-BQP. PR code phải đối chiếu câu đó trên bản gốc, không bịa số điều.
 
 **Files:**
 
@@ -241,15 +241,38 @@ Một lần bấm gọi fix với `rules` đang chọn và `standard_id` đang c
 
 Mỗi task dưới đây bắt đầu bằng test đỏ rồi mới mã, cùng kiểu P0. Chi tiết assert viết lúc mở task, bám spec. Không làm trong PR tài liệu.
 
-### Task P1-1: Ba bộ quy chuẩn
+### Task P1-1: Bộ Mặt trận và bộ Đảng
 
-**Owner:** implementer sau khi bản gốc của ba văn bản nằm trong gói việc. Frontend-engineer chỉ sửa `FALLBACK_STANDARDS`.
+**Owner:** implementer. Frontend-engineer chỉ sửa `FALLBACK_STANDARDS`. Không làm trong PR tài liệu. Không sửa `bqp.py` (PR code Thông tư 68 là việc khác).
 
-**Files:** `backend/app/standards/base.py`, `dang_hd05.py`, `mat_tran_qd207.py`, `doan_hd29.py`, `__init__.py`, `backend/tests/test_standards_packs.py`, `frontend/src/app/page.tsx`.
+**Files:** `backend/app/standards/base.py`, `dang_hd05.py`, `mat_tran_qd207.py`, `__init__.py`, `backend/tests/test_standards_packs.py`, `frontend/src/app/page.tsx`. Không tạo `doan_hd29.py`.
 
-Văn bản đã chốt: Hướng dẫn 05-HD/VPTW, Quyết định 207/QĐ-MTTW-BTT, Hướng dẫn 29-HD/TWĐTN-VP. Thông số, ngày, câu tiêu đề: để trống. Không điền từ nguồn thứ cấp.
+Bảng đủ trích dẫn: `docs/sources/qd207-2025-mttq.md` và `docs/sources/dang-qd399-hd05.md`. Spec có bảng ghi đè. Tóm tắt để test bám:
 
-**Xong khi:** hàm `inherit` sao chép NĐ 30 rồi ghi đè; chưa có bản gốc thì không merge số; khi có bản, mỗi số ghi đè có trích dẫn từ file đó và một assert; số không ghi đè bằng NĐ 30; `GET /api/standards` trả ba id mới; select vẫn hiện các bộ đã phát hành khi API tắt nhờ fallback đã cập nhật.
+Mặt trận, QĐ 207/QĐ-MTTW-BTT ngày 29/8/2025, thay QĐ 2260/2018:
+
+- Lề trái 28–35 mm (Điều 17 khoản 3).
+- Tên cơ quan ban hành cỡ 14, đậm, kẻ dưới dài bằng dòng chữ (Điều 18 khoản 2.2).
+- Tên loại cỡ 15–16 (Điều 18 khoản 5.3).
+- Số đánh theo nhiệm kỳ và theo loại, con số in đậm (Điều 18 khoản 3).
+- Số trang ở lề dưới (Điều 17 khoản 5). Cỡ chữ số trang chưa chọn.
+- Ký hiệu riêng theo Phụ lục V, gồm QĐi, không dùng QyĐ của NĐ 30.
+- Quyền hạn TM., KT., TL. không đậm. Nơi nhận: nhãn 12 nghiêng đậm, danh sách 11.
+
+Đảng: QĐ 399-QĐ/TW ngày 09/01/2026 chỉ có thành phần và thể loại, không có số trình bày. HD 05-HD/VPTW ngày 27/5/2026 là kỹ thuật, thay HD 36/2018:
+
+- Tiêu đề "ĐẢNG CỘNG SẢN VIỆT NAM" cỡ 15 đậm. Không quốc hiệu.
+- Dấu `*` dưới tên cơ quan. Lề cố định 20/20/30/15 mm.
+- Giãn dòng Exactly 18–22 pt, thụt khoảng 10 mm.
+- T/M, K/T, T/L. "Nơi nhận" cỡ 14, đứng, gạch chân.
+- Dấu bản sao giấy 80×50 mm.
+- Ký hiệu đã nêu: QĐ (cả quyết định và quy định), CT, CTr, TT, TTr.
+
+**Chưa chọn, không ghi một số vào module:** cỡ số ký hiệu QĐ 207 là 13 hay 14; cỡ số trang 13–14 hay 14; cỡ khối liên hệ 11–12 hay 11; ký hiệu TB và CL của HD 05. Test phải chứng minh các luật đó không phát một cỡ kỳ vọng.
+
+**Đoàn:** Hướng dẫn 29-HD/TWĐTN-VP vẫn chưa có bản gốc. Không điền số.
+
+**Xong khi:** test so từng hằng số đã chốt với câu trích trong spec; bốn mục mở không bị khóa một giá trị; không có module Đoàn; pytest đạt.
 
 ### Task P1-2: Cảnh báo hiệu lực
 
@@ -257,7 +280,7 @@ Văn bản đã chốt: Hướng dẫn 05-HD/VPTW, Quyết định 207/QĐ-MTTW-
 
 **Files:** `backend/app/standards/legal_effect.py`, `backend/app/engine/analyzer.py`, `backend/tests/test_legal_effect.py`.
 
-**Xong khi:** bảng rỗng thì không issue; một dòng fixture tạo một cảnh báo đúng span; `fix_docx_bytes` không đổi câu đó; `auto_fixable` false. Dòng sản phẩm chỉ khi đã đối chiếu điều khoản trên bản gốc.
+**Xong khi:** bảng rỗng thì không issue; một dòng fixture tạo một cảnh báo đúng span; `fix_docx_bytes` không đổi câu đó; `auto_fixable` false. Được phép ghi ba dòng đã có câu trong bản gốc: QĐ 2260/2018 thay bằng QĐ 207 Điều 2; HD 36 ngày 04/3/2018 thay bằng HD 05 Phần III mục 1 (không lấy ngày khác mà QĐ 207 ghi cho cùng số 36); QĐ 66/2017 và QĐ 223/2020 thay bằng QĐ 399 Điều 18 khoản 2.
 
 ### Task P1-3: PDF và dán chữ
 
@@ -309,7 +332,7 @@ Văn bản đã chốt: Hướng dẫn 05-HD/VPTW, Quyết định 207/QĐ-MTTW-
 
 **Xong khi:** mở mẫu chạy cùng `runAnalyze`; không có bài hướng dẫn; tệp mẫu không phải văn bản thật. Khánh đã chốt mức chữ này.
 
-Song song được: P1-2, P1-4, P1-7 sau P0. P1-1 chờ bản gốc, không chờ chọn lại tên. P1-5 sau vai đoạn. P1-6 sau P1-5, cuối P1. P1-3 tách dán chữ và PDF: dán chữ không chờ thư viện.
+Song song được: P1-2, P1-4, P1-7 sau P0. P1-1 làm được cho Mặt trận và Đảng; Đoàn và bốn mục chưa chọn không có số. P1-5 sau vai đoạn. P1-6 sau P1-5, cuối P1. P1-3 tách dán chữ và PDF: dán chữ không chờ thư viện. P0-4 không làm trong PR tài liệu.
 
 ## Sau P1 — từ điển của dự án
 
@@ -342,14 +365,17 @@ Lý do dừng và câu cần hỏi nằm ở spec, mục P2.
 
 - P0 vẫn năm task. P0-4 giờ là di chuyển sang Thông tư 68, cổng bằng bản gốc, không còn là quyết định mở.
 - Giãn dòng, số trang, vai đoạn, xem song song, giới hạn bảng có test hoặc bước verifier.
-- P1 không còn chính tả. Chính tả nằm ở mục sau P1, từ điển trong repo. Hồ sơ khách là P1-5, đăng nhập và hồ sơ server là P1-6.
+- P1-1 có số cho QĐ 207 và HD 05. Đoàn và bốn chỗ lệch không được gán giá trị. P0-4 vẫn là PR code khác.
+- Chính tả vẫn sau P1. Hồ sơ khách là P1-5, đăng nhập là P1-6.
 - Tên `classify_paragraphs`, `ParagraphRole`, `line_spacing`, `page_number`, `unparsed_region`, `input_kind`, `bqp_68_2023`, `agency_profiles` dùng thống nhất giữa spec và plan.
 - Plan không chứa thân hàm phân loại và không chứa JSON quy tắc.
 
 ## Đã chốt
 
 1. Bộ quân sự là Thông tư 68/2023/TT-BQP, thay 183. Số chờ bản gốc. Task P0-4.
-2. Ba bộ P1 đúng tên Khánh đã chọn. Thông số chờ file gốc, không điền từ nguồn thứ cấp.
+2. QĐ 207 và cặp QĐ 399 + HD 05 đã có bảng. HD 29 vẫn chờ bản gốc.
 3. Từ điển chính tả của dự án, trong repo, sau P1.
 4. Hồ sơ người đăng nhập trên server; khách dùng IndexedDB; import chỉ khi bấm. Cuối P1.
 5. Văn bản mẫu và một dòng trạng thái rỗng. Không bài hướng dẫn.
+
+Chưa chọn: cỡ số ký hiệu, số trang và khối liên hệ của QĐ 207 khi lời văn lệch Phụ lục III; ký hiệu TB và CL của HD 05.
