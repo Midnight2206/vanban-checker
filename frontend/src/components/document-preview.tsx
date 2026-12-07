@@ -8,6 +8,7 @@ import {
   type DocParagraph,
   type DocPreview,
   type DocRun,
+  type DocTable,
 } from "@/lib/read-docx";
 
 export interface SpotIssue {
@@ -23,6 +24,25 @@ export interface SpotIssue {
 
 const A4_WIDTH_MM = 210;
 const A4_HEIGHT_MM = 297;
+
+export interface WordPage {
+  page: number;
+  paragraph_index: number;
+  start: number;
+  section_index: number | null;
+}
+
+export interface WordSection {
+  section_index: number;
+  width_mm: number | null;
+  height_mm: number | null;
+  top_mm: number | null;
+  right_mm: number | null;
+  bottom_mm: number | null;
+  left_mm: number | null;
+}
+
+const DEFAULT_MARGINS = { top: 20, right: 15, bottom: 20, left: 30 };
 
 interface RangeMark {
   start: number;
@@ -181,43 +201,72 @@ function ParagraphView({
   );
 }
 
-function paginate(blocks: DocBlock[], heights: number[], contentHeight: number): number[][] {
-  const pages: number[][] = [[]];
-  let used = 0;
-  blocks.forEach((block, index) => {
-    if (block.kind === "page-break") {
-      if (pages[pages.length - 1].length > 0) pages.push([]);
-      used = 0;
-      return;
+function clipRuns(runs: DocRun[], from: number, to: number): DocRun[] {
+  let cursor = 0;
+  const clipped: DocRun[] = [];
+  for (const run of runs) {
+    const start = cursor;
+    const end = cursor + run.text.length;
+    cursor = end;
+    if (end <= from || start >= to) continue;
+    if (run.kind !== "text") {
+      if (start >= from && start < to) clipped.push(run);
+      continue;
     }
-    const height = heights[index] ?? 0;
-    if (used > 0 && used + height > contentHeight + 1) {
-      pages.push([]);
-      used = 0;
-    }
-    pages[pages.length - 1].push(index);
-    used += height;
-  });
-  const filled = pages.filter((page) => page.length > 0);
-  return filled.length > 0 ? filled : [[]];
+    const text = run.text.slice(Math.max(0, from - start), Math.min(run.text.length, to - start));
+    if (text) clipped.push({ ...run, text });
+  }
+  return clipped;
+}
+
+function shiftIssue(issue: SpotIssue, from: number, to: number): SpotIssue | null {
+  if (issue.start == null || issue.end == null) return issue;
+  if (issue.end <= from || issue.start >= to) return null;
+  return {
+    ...issue,
+    start: Math.max(0, issue.start - from),
+    end: Math.min(to, issue.end) - from,
+  };
+}
+
+function comparePos(paragraph: number, start: number, otherParagraph: number, otherStart: number): number {
+  if (paragraph !== otherParagraph) return paragraph - otherParagraph;
+  return start - otherStart;
+}
+
+function paragraphWindow(
+  block: DocParagraph,
+  page: WordPage,
+  next: WordPage | null,
+): { from: number; to: number } | null {
+  const length = block.plain.length;
+  if (next && comparePos(next.paragraph_index, next.start, block.index, 0) <= 0) return null;
+  if (comparePos(page.paragraph_index, page.start, block.index, length) >= 0) return null;
+  const from = comparePos(page.paragraph_index, page.start, block.index, 0) > 0 ? page.start : 0;
+  const to = next && comparePos(next.paragraph_index, next.start, block.index, length) < 0 ? next.start : length;
+  if (from >= to && length > 0) return null;
+  if (length === 0 && from > 0) return null;
+  return { from, to };
 }
 
 export function DocumentPreview({
   preview,
   issues,
+  pages,
+  sections,
   selectedIssueId,
   onPickIssue,
 }: {
   preview: DocPreview;
   issues: SpotIssue[];
+  pages: WordPage[];
+  sections: WordSection[];
   selectedIssueId: string | null;
   onPickIssue: (id: string) => void;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
-  const [heights, setHeights] = useState<number[]>([]);
   const [page, setPage] = useState(0);
   const [turn, setTurn] = useState<"next" | "prev" | null>(null);
   const reduced = useRef(false);
@@ -225,6 +274,10 @@ export function DocumentPreview({
   useEffect(() => {
     reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
+
+  useEffect(() => {
+    setPage(0);
+  }, [preview]);
 
   useLayoutEffect(() => {
     const node = frameRef.current;
@@ -242,49 +295,28 @@ export function DocumentPreview({
     return Math.min(frame.width, availH * (A4_WIDTH_MM / A4_HEIGHT_MM));
   }, [frame.height, frame.width]);
 
-  const scale = pageWidth > 0 ? pageWidth / A4_WIDTH_MM : 0;
-  const contentWidth = pageWidth - (preview.marginsMm.left + preview.marginsMm.right) * scale;
-  const contentHeight = pageWidth * (A4_HEIGHT_MM / A4_WIDTH_MM) - (preview.marginsMm.top + preview.marginsMm.bottom) * scale;
-
-  useLayoutEffect(() => {
-    const node = measureRef.current;
-    if (!node || contentWidth <= 0) return;
-    const next = Array.from(node.children).map((child) => (child as HTMLElement).offsetHeight);
-    setHeights((prev) => (prev.length === next.length && prev.every((value, index) => value === next[index]) ? prev : next));
-  }, [contentWidth, preview.blocks]);
-
-  const pages = useMemo(
-    () => (heights.length === preview.blocks.length && contentHeight > 0 ? paginate(preview.blocks, heights, contentHeight) : [preview.blocks.map((_, index) => index).filter((index) => preview.blocks[index].kind !== "page-break")]),
-    [contentHeight, heights, preview.blocks],
-  );
-  const pageCount = Math.max(1, pages.length);
+  const wordPages = pages.length > 0 ? pages : [{ page: 1, paragraph_index: 1, start: 0, section_index: 1 }];
+  const pageCount = wordPages.length;
   const safePage = Math.min(page, pageCount - 1);
-
-  const pageOfParagraph = useMemo(() => {
-    const map = new Map<number, number>();
-    pages.forEach((indexes, pageIndex) => {
-      for (const index of indexes) {
-        const block = preview.blocks[index];
-        if (block?.kind === "paragraph") map.set(block.index, pageIndex);
-      }
-    });
-    return map;
-  }, [pages, preview.blocks]);
+  const current = wordPages[safePage];
+  const nextPage = wordPages[safePage + 1] ?? null;
 
   const selected = issues.find((issue) => issue.id === selectedIssueId) ?? null;
   const jumpedId = useRef<string | null>(null);
 
   function pageFor(issue: SpotIssue): number {
-    if (issue.paragraph_index != null && pageOfParagraph.has(issue.paragraph_index)) {
-      return pageOfParagraph.get(issue.paragraph_index) ?? 0;
+    const paragraph = issue.paragraph_index ?? Number(/^Đoạn (\d+)$/.exec(issue.location)?.[1] ?? 0);
+    const start = issue.start ?? 0;
+    if (paragraph > 0) {
+      let found = 0;
+      wordPages.forEach((item, index) => {
+        if (comparePos(item.paragraph_index, item.start, paragraph, start) <= 0) found = index;
+      });
+      return found;
     }
-    const match = /^Đoạn (\d+)$/.exec(issue.location);
-    if (match && pageOfParagraph.has(Number(match[1]))) return pageOfParagraph.get(Number(match[1])) ?? 0;
     if (issue.section_index != null) {
-      const found = pages.findIndex((indexes) =>
-        indexes.some((index) => preview.blocks[index]?.sectionIndex === issue.section_index),
-      );
-      if (found >= 0) return found;
+      const index = wordPages.findIndex((item) => item.section_index === issue.section_index);
+      if (index >= 0) return index;
     }
     return 0;
   }
@@ -306,7 +338,7 @@ export function DocumentPreview({
       stageRef.current?.querySelector<HTMLElement>(`[data-issue="${CSS.escape(selected.id)}"]`) ??
       stageRef.current?.querySelector<HTMLElement>(`[data-spot="${CSS.escape(selected.location)}"]`);
     spot?.focus({ preventScroll: true });
-  }, [selected, safePage, pages]);
+  }, [selected, safePage, wordPages]);
 
   function go(next: number) {
     const target = Math.max(0, Math.min(pageCount - 1, next));
@@ -327,20 +359,36 @@ export function DocumentPreview({
     }
   }
 
-  const visible = pages[safePage] ?? [];
-  const pageSection = visible
-    .map((index) => preview.blocks[index])
-    .find((block) => block && block.kind !== "page-break")?.sectionIndex;
+  const layout = sections.find((item) => item.section_index === current.section_index) ?? sections[0];
+  const margins = {
+    top: layout?.top_mm ?? DEFAULT_MARGINS.top,
+    right: layout?.right_mm ?? DEFAULT_MARGINS.right,
+    bottom: layout?.bottom_mm ?? DEFAULT_MARGINS.bottom,
+    left: layout?.left_mm ?? DEFAULT_MARGINS.left,
+  };
+  const scale = pageWidth > 0 ? pageWidth / A4_WIDTH_MM : 0;
   const sectionIssues = issues.filter(
-    (issue) => issue.paragraph_index == null && issue.section_index != null && issue.section_index === pageSection,
+    (issue) => issue.paragraph_index == null && issue.section_index != null && issue.section_index === current.section_index,
   );
   const sectionMark = wholeMark(sectionIssues);
   const pad = {
-    paddingTop: preview.marginsMm.top * scale,
-    paddingRight: preview.marginsMm.right * scale,
-    paddingBottom: preview.marginsMm.bottom * scale,
-    paddingLeft: preview.marginsMm.left * scale,
+    paddingTop: margins.top * scale,
+    paddingRight: margins.right * scale,
+    paddingBottom: margins.bottom * scale,
+    paddingLeft: margins.left * scale,
   };
+  const visible: { block: DocParagraph | DocTable; from: number; to: number }[] = [];
+  let previousOnPage = current.paragraph_index === 1 && current.start === 0;
+  for (const block of preview.blocks) {
+    if (block.kind === "page-break") continue;
+    if (block.kind === "table") {
+      if (previousOnPage) visible.push({ block, from: 0, to: 0 });
+      continue;
+    }
+    const window = paragraphWindow(block, current, nextPage);
+    previousOnPage = window != null && window.to >= block.plain.length;
+    if (window) visible.push({ block, from: window.from, to: window.to });
+  }
 
   return (
     <div ref={stageRef} className="flex h-full min-h-0 flex-col gap-2 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
@@ -352,14 +400,12 @@ export function DocumentPreview({
             style={{ width: pageWidth, height: pageWidth * (A4_HEIGHT_MM / A4_WIDTH_MM) }}
           >
             <div
-              className="box-border h-full overflow-hidden"
+              className="box-border h-full overflow-auto"
               style={pad}
               data-spot={sectionIssues[0] ? sectionSpot(sectionIssues[0].section_index ?? 1) : undefined}
               data-issue={sectionIssues[0]?.id}
             >
-              {visible.map((index) => {
-                const block = preview.blocks[index];
-                if (!block || block.kind === "page-break") return null;
+              {visible.map(({ block, from, to }, index) => {
                 if (block.kind === "table") {
                   return (
                     <table key={`t-${index}`} className="doc-table">
@@ -375,13 +421,14 @@ export function DocumentPreview({
                     </table>
                   );
                 }
-                const related = issues.filter(
-                  (issue) => issue.paragraph_index === block.index || issue.location === paragraphSpot(block.index),
-                );
+                const related = issues.flatMap((issue) => {
+                  const same = issue.paragraph_index === block.index || issue.location === paragraphSpot(block.index);
+                  return same ? [shiftIssue(issue, from, to)].filter((item): item is SpotIssue => item != null) : [];
+                });
                 return (
                   <ParagraphView
-                    key={block.index}
-                    block={block}
+                    key={`${block.index}-${from}`}
+                    block={{ ...block, runs: clipRuns(block.runs, from, to), plain: block.plain.slice(from, to) }}
                     issues={related}
                     selectedId={selectedIssueId}
                     onPickIssue={onPickIssue}
@@ -391,49 +438,6 @@ export function DocumentPreview({
             </div>
           </article>
         ) : null}
-        <div
-          ref={measureRef}
-          className="pointer-events-none absolute left-0 top-0 -z-10 opacity-0"
-          style={{
-            width: Math.max(contentWidth, 0),
-            fontFamily: '"Times New Roman", "Liberation Serif", "Nimbus Roman", serif',
-            fontSize: "1.0625rem",
-            lineHeight: 1.45,
-          }}
-          aria-hidden
-        >
-          {preview.blocks.map((block, index) =>
-            block.kind === "paragraph" ? (
-              <p key={index} className={`doc-p ${block.heading ? "font-semibold" : ""}`} style={{ textAlign: block.align, fontSize: block.heading ? "1.25rem" : undefined }}>
-                {block.runs.length > 0
-                  ? block.runs.map((run, runIndex) =>
-                      run.kind === "break" ? (
-                        <br key={runIndex} />
-                      ) : (
-                        <span key={runIndex} style={runStyle(run)}>
-                          {run.kind === "tab" ? "\u00a0\u00a0\u00a0\u00a0" : run.text}
-                        </span>
-                      ),
-                    )
-                  : "\u00a0"}
-              </p>
-            ) : block.kind === "table" ? (
-              <table key={index} className="doc-table">
-                <tbody>
-                  {block.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex}>
-                      {row.map((cell, cellIndex) => (
-                        <td key={cellIndex}>{cell}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <div key={index} />
-            ),
-          )}
-        </div>
       </div>
       <div className="page-controls">
         <button type="button" className="hit border border-border bg-card px-3 text-sm" onClick={() => go(safePage - 1)} disabled={safePage === 0}>

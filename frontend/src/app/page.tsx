@@ -34,10 +34,30 @@ interface IssueItem {
   end: number | null;
 }
 
+interface PageStart {
+  page: number;
+  paragraph_index: number;
+  start: number;
+  section_index: number | null;
+}
+
+interface SectionLayout {
+  section_index: number;
+  width_mm: number | null;
+  height_mm: number | null;
+  top_mm: number | null;
+  right_mm: number | null;
+  bottom_mm: number | null;
+  left_mm: number | null;
+}
+
 interface AnalysisResult {
   filename: string;
   standard_id: string;
   standard_name: string;
+  page_count?: number;
+  pages?: PageStart[];
+  sections?: SectionLayout[];
   summary: {
     total_issues: number;
     errors: number;
@@ -365,7 +385,7 @@ export default function HomePage() {
   return (
     <main
       id="noi-dung"
-      className={`page-shell ${file ? "lg:flex lg:h-[calc(100dvh-4.25rem)] lg:flex-col lg:overflow-hidden" : ""}`}
+      className={`page-shell ${file ? "lg:flex lg:h-[calc(100dvh-2.75rem)] lg:flex-col lg:overflow-hidden" : ""}`}
     >
       <p className="sr-only" aria-live="polite">
         {liveStatus}
@@ -375,7 +395,7 @@ export default function HomePage() {
         <>
           <div className="desk-bar">
             <div className="min-w-0">
-              <h1 className="text-balance text-xl font-semibold leading-snug">Kiểm tra thể thức</h1>
+              <h1 className="text-balance text-lg font-semibold leading-snug">Kiểm tra thể thức</h1>
               {result ? (
                 <p className="mt-1 flex flex-wrap gap-x-3 text-sm leading-snug">
                   <span className={result.summary.errors > 0 ? "font-medium text-danger" : "font-medium text-success"}>
@@ -408,7 +428,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="workspace mt-4">
+          <div className="workspace mt-2 min-h-0">
             <div ref={docPaneRef} className="pane pane-doc">
               {previewState === "reading" ? <p className="text-sm text-muted-foreground">Đang đọc…</p> : null}
               {previewState === "error" ? (
@@ -420,6 +440,8 @@ export default function HomePage() {
                 <DocumentPreview
                   preview={preview}
                   issues={result?.issues ?? []}
+                  pages={result?.pages ?? []}
+                  sections={result?.sections ?? []}
                   selectedIssueId={selectedId}
                   onPickIssue={chooseFromDocument}
                 />
@@ -501,7 +523,7 @@ export default function HomePage() {
                                 className={`w-1 shrink-0 ${issue.severity === "error" ? "bg-danger" : "bg-warning"}`}
                                 aria-hidden
                               />
-                              <span className="min-w-0 flex-1 px-3 py-3">
+                              <span className="min-w-0 flex-1 px-3 py-1.5">
                                 <span className="flex items-start gap-2">
                                   {issue.severity === "error" ? (
                                     <AlertCircle className="mt-1 h-4 w-4 shrink-0 text-danger" aria-hidden />
@@ -509,7 +531,7 @@ export default function HomePage() {
                                     <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-warning" aria-hidden />
                                   )}
                                   <span className="min-w-0">
-                                    <span className="block text-pretty text-base font-semibold leading-snug">
+                                    <span className="block text-pretty text-sm font-semibold leading-snug">
                                       <span className="sr-only">{issue.severity === "error" ? "Lỗi. " : "Cảnh báo. "}</span>
                                       {issue.title}
                                     </span>

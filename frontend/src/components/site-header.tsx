@@ -83,16 +83,16 @@ export function SiteHeader() {
       >
         Bỏ qua phần đầu
       </a>
-      <div className="bar-safe flex items-center justify-between gap-3 py-2">
-        <a href="#noi-dung" className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5">
+      <div className="bar-safe flex items-center justify-between gap-3 py-1">
+        <a href="#noi-dung" className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2">
           <img
             src="/midnight_favicon_transparent_final.png"
             alt=""
-            width={32}
-            height={32}
-            className="h-8 w-8 shrink-0"
+            width={28}
+            height={28}
+            className="h-7 w-7 shrink-0"
           />
-          <span className="truncate text-base font-semibold leading-snug">Văn bản Checker</span>
+          <span className="truncate text-sm font-semibold leading-snug">Văn bản Checker</span>
         </a>
 
         <div className="relative" ref={rootRef}>

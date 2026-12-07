@@ -225,9 +225,9 @@
 @layer components {
   .page-shell {
     width: 100%;
-    max-width: 72rem;
-    margin-inline: auto;
-    padding: var(--space-stack) var(--space-page) 2rem;
+    max-width: none;
+    margin: 0;
+    padding: 0.5rem;
   }
 
   .bar-safe {
@@ -302,8 +302,8 @@
 
   .workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(22rem, 32rem);
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+    gap: 0.5rem;
     min-height: 0;
     flex: 1;
   }
@@ -456,12 +456,12 @@
 
 @media (min-width: 1024px) {
   .page-shell {
-    padding-inline: var(--space-page-lg);
+    padding: 0.25rem 0.5rem 0.5rem;
   }
 
   .bar-safe {
-    padding-left: max(2rem, env(safe-area-inset-left));
-    padding-right: max(2rem, env(safe-area-inset-right));
+    padding-left: max(0.5rem, env(safe-area-inset-left));
+    padding-right: max(0.5rem, env(safe-area-inset-right));
   }
 }
 
