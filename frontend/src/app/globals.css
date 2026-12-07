@@ -399,9 +399,12 @@
   }
 
   .compare-frame {
+    display: flex;
     min-width: 0;
     min-height: 0;
     flex: 1 1 auto;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   .compare-label {
@@ -433,7 +436,7 @@
     }
 
     .compare-open .compare-sheet {
-      height: auto;
+      height: 100%;
       min-height: 0;
       max-height: 100%;
       overflow: hidden;
@@ -514,6 +517,17 @@
     font: inherit;
     line-height: inherit;
     cursor: pointer;
+  }
+
+  .preview-slot {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    align-items: flex-start;
+    justify-content: center;
+    overflow: auto;
+    scrollbar-gutter: stable;
   }
 
   .a4-page {
@@ -1082,8 +1096,10 @@
 }
 
 .desk > .compare {
-  height: auto;
-  min-height: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .desk > .compare.compare-open {
@@ -1095,7 +1111,8 @@
 .compare:not(.compare-open),
 .compare:not(.compare-open) .compare-sheet,
 .compare:not(.compare-open) .compare-frame {
-  height: auto;
+  height: 100%;
+  min-height: 0;
 }
 
 
