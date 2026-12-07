@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <meta name="theme-color" content="#D5DEE3" />
       </head>
-      <body className={`${beVietnam.className} min-h-screen bg-background text-foreground antialiased`}>
+      <body className={`${beVietnam.className} bg-background text-foreground antialiased`}>
         <Script id="theme-boot" strategy="beforeInteractive">
           {themeBootScript}
         </Script>

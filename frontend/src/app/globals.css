@@ -432,11 +432,14 @@
 
   .compare-frame {
     display: flex;
+    width: 100%;
     min-width: 0;
+    max-width: 100%;
     min-height: 0;
-    flex: 1 1 auto;
+    flex: none;
+    height: auto;
     flex-direction: column;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .compare-label {
@@ -448,31 +451,43 @@
   }
 
   .compare-open .compare-sheet {
-    height: min(70vh, 42rem);
-    min-height: 18rem;
+    height: auto;
+    min-height: 0;
     flex: none;
+    overflow: visible;
   }
 
   .compare-open {
     height: auto;
     flex: none;
+    overflow: visible;
   }
 
   @container doc-pane (min-width: 50rem) {
     .compare-open {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr);
-      height: 100%;
+      grid-template-rows: auto;
+      height: auto;
       min-height: 0;
-      flex: 1 1 auto;
+      flex: none;
     }
 
     .compare-open .compare-sheet {
-      height: 100%;
+      height: auto;
       min-height: 0;
-      max-height: 100%;
-      overflow: hidden;
+      max-height: none;
+      overflow: visible;
     }
+  }
+
+  .preview-stage {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex-direction: column;
+    gap: 0.5rem;
+    outline: none;
   }
 
   .paper {
@@ -566,19 +581,21 @@
 
   .preview-slot {
     display: flex;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
     min-height: 0;
-    flex: 1 1 auto;
+    flex: none;
+    height: auto;
     align-items: flex-start;
     justify-content: center;
-    overflow: auto;
-    scrollbar-gutter: stable;
+    overflow: visible;
   }
 
   .a4-page {
     flex: none;
     box-sizing: border-box;
-    overflow: auto;
+    overflow: visible;
     background: var(--card);
     color: var(--card-foreground);
     border: var(--border-width) solid var(--border);
@@ -635,20 +652,27 @@
 .app-frame {
   display: grid;
   grid-template-columns: 262px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
   overflow: hidden;
+  /* Paint containment keeps a long inner list from inflating the document scroll height. */
+  contain: paint;
   background: var(--background);
 }
 
 .side-nav {
-  position: sticky;
-  top: 0;
   display: flex;
-  height: 100vh;
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
+  min-width: 0;
   flex-direction: column;
   gap: 0.5rem;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-right: 1px solid var(--border);
   background: var(--card);
   padding: 20px 14px;
@@ -714,36 +738,36 @@
   display: flex;
   min-width: 0;
   min-height: 0;
+  height: 100%;
+  max-height: 100%;
   flex-direction: column;
   overflow: hidden;
-  padding: 28px 28px 32px;
-}
-
-.work-title {
-  margin: 0 0 14px;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  padding: 10px 12px 12px;
 }
 
 .work-grid {
   display: grid;
   min-height: 0;
+  height: 100%;
   flex: 1;
   grid-template-columns: 318px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
-  gap: 18px;
+  gap: 12px;
+  overflow: hidden;
 }
 
 .step-column {
   display: flex;
   min-width: 0;
   min-height: 0;
+  height: 100%;
   max-height: 100%;
   flex-direction: column;
-  gap: 16px;
-  overflow: auto;
+  gap: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .step-card {
@@ -1051,6 +1075,7 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .viewer-body[hidden] {
@@ -1142,31 +1167,111 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
   background-color: color-mix(in srgb, var(--muted) 78%, var(--background));
   background-image: radial-gradient(circle, color-mix(in srgb, var(--border) 80%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
-  padding: 22px;
+  padding: 16px 16px 8px;
 }
 
-.desk > .compare {
+.desk > .compare,
+.compare:not(.compare-open),
+.compare:not(.compare-open) .compare-sheet,
+.compare:not(.compare-open) .compare-frame,
+.compare:not(.compare-open) .preview-stage {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
+  max-height: 100%;
   overflow: hidden;
 }
 
-.desk > .compare.compare-open {
-  height: 100%;
+.sheet-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
-  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  contain: paint;
 }
 
-.compare:not(.compare-open),
-.compare:not(.compare-open) .compare-sheet,
-.compare:not(.compare-open) .compare-frame {
-  height: 100%;
+.page-controls {
+  flex: none;
+  padding-top: 0.35rem;
+}
+
+/* Stacked sheets share the desk. Side-by-side columns each scroll on their own. */
+.desk:has(.compare-open) {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.compare-open,
+.compare-open .compare-sheet,
+.compare-open .compare-frame,
+.compare-open .preview-stage {
+  height: auto;
+  max-height: none;
   min-height: 0;
+  flex: none;
+  overflow: visible;
+}
+
+.compare-open .sheet-scroll {
+  flex: none;
+  height: auto;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  contain: none;
+}
+
+@container doc-pane (min-width: 50rem) {
+  .desk:has(.compare-open) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  .desk > .compare.compare-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .compare-open .compare-sheet,
+  .compare-open .compare-frame,
+  .compare-open .preview-stage {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .compare-open .sheet-scroll {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    contain: paint;
+  }
 }
 
 
@@ -1181,7 +1286,10 @@
 .issue-scroll {
   min-height: 0;
   flex: 1;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: paint;
   padding: 14px 18px 22px;
 }
 
@@ -1360,11 +1468,20 @@
 }
 
 @media (max-width: 1100px) {
+  html,
+  body {
+    height: auto;
+    max-height: none;
+    overflow: auto;
+  }
+
   .app-frame {
     height: auto;
+    max-height: none;
     min-height: 100dvh;
     overflow: visible;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
   }
 
   .side-nav {
@@ -1461,6 +1578,13 @@
   }
 }
 
+html,
+body {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -1503,5 +1627,14 @@ input[type="checkbox"] {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 1100px) {
+  html,
+  body {
+    height: auto;
+    max-height: none;
+    overflow: auto;
   }
 }

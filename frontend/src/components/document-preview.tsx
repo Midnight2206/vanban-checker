@@ -46,6 +46,17 @@ function fitA4Width(frameWidth: number, frameHeight: number): number {
   return Math.floor(width);
 }
 
+function viewportSize(slot: HTMLElement): { width: number; height: number } {
+  const width = Math.floor(slot.clientWidth);
+  const desk = slot.closest<HTMLElement>(".desk");
+  if (!desk) return { width, height: Math.floor(slot.clientHeight) };
+  // The desk is the stable viewport. The scrollport above the page controls is
+  // shorter, so the sheet can move inside it without the page measuring itself.
+  const deskStyle = getComputedStyle(desk);
+  const padY = (parseFloat(deskStyle.paddingTop) || 0) + (parseFloat(deskStyle.paddingBottom) || 0);
+  return { width, height: Math.max(0, Math.floor(desk.clientHeight - padY)) };
+}
+
 export interface WordPage {
   page: number;
   paragraph_index: number;
@@ -438,16 +449,18 @@ export function DocumentPreview({
   useLayoutEffect(() => {
     const node = frameRef.current;
     if (!node) return;
-    // The slot is the viewport. Measuring the sheet itself fed its height
-    // back into the next scale and the page resized forever.
+    // Scale from the scrollport, never from the sheet. Measuring the page
+    // fed its own height back into the next scale and it resized forever.
     const measure = () => {
-      const width = Math.floor(node.clientWidth);
-      const height = Math.floor(node.clientHeight);
-      setFrame((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+      const next = viewportSize(node);
+      if (next.width <= 0 || next.height <= 0) return;
+      setFrame((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    const desk = node.closest<HTMLElement>(".desk");
+    if (desk) observer.observe(desk);
     return () => observer.disconnect();
   }, []);
 
@@ -605,8 +618,9 @@ export function DocumentPreview({
   }
 
   return (
-    <div ref={stageRef} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 outline-none" tabIndex={0} onKeyDown={onKeyDown}>
-      <div ref={frameRef} className="preview-slot">
+    <div ref={stageRef} className="preview-stage" tabIndex={0} onKeyDown={onKeyDown}>
+      <div ref={frameRef} className="sheet-scroll">
+      <div className="preview-slot">
         {pageWidth > 0 ? (
           <article
             key={safePage}
@@ -717,6 +731,7 @@ export function DocumentPreview({
             </div>
           </article>
         ) : null}
+      </div>
       </div>
       <div className="page-controls" role={controlsLabel ? "group" : undefined} aria-label={controlsLabel}>
         <button type="button" className="hit border border-border bg-card px-3 text-sm" onClick={() => go(safePage - 1)} disabled={safePage === 0}>
