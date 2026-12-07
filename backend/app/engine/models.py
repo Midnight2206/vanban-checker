@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Severity = Literal["error", "warning"]
-Category = Literal["page_layout", "typography", "paragraph", "administrative"]
+Category = Literal["page_layout", "typography", "paragraph", "administrative", "component"]
 
 
 class Issue(BaseModel):
@@ -20,6 +20,10 @@ class Issue(BaseModel):
     expected_value: str
     reference: str
     auto_fixable: bool = True
+    component: str | None = Field(
+        default=None,
+        description="Vai đoạn gắn với lỗi. Null nếu lỗi không thuộc một vai.",
+    )
     paragraph_index: int | None = Field(
         default=None,
         description="Chỉ số đoạn trong thân văn bản, bắt đầu từ 1. Null nếu lỗi không gắn với một đoạn.",
@@ -77,3 +81,7 @@ class AnalysisResult(BaseModel):
     )
     pages: list[PageStart] = Field(default_factory=list)
     sections: list[SectionLayout] = Field(default_factory=list)
+    roles: list[str] = Field(
+        default_factory=list,
+        description="Vai của từng đoạn trong doc.paragraphs, cùng thứ tự, bắt đầu từ đoạn 1. unknown nếu chưa đủ căn cứ.",
+    )

@@ -8,17 +8,35 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
 from app.engine.pagination import read_pagination
-from app.standards.base import DocumentStandard
+from app.engine.roles import (
+    DATE_PATTERN,
+    ParagraphRole,
+    classify_paragraphs,
+    component_format,
+    paragraph_alignment_token,
+)
+from app.standards.base import ComponentFormat, DocumentStandard
 
 EMU_PER_MM = 36000.0
 EMU_PER_PT = 12700.0
 
-DATE_PATTERN = re.compile(
-    r"\b(ngày)\s+(\d{1,2})\s+(tháng)\s+(\d{1,2})\s+(năm)\s+(\d{4})\b",
-    re.IGNORECASE,
-)
 MULTI_SPACE_PATTERN = re.compile(r"[ \t]{2,}")
 SPACE_BEFORE_PUNCT_PATTERN = re.compile(r"\s+([,.;:!?])")
+
+_MISSING_COMPONENT = {
+    "national_name": ("Thiếu quốc hiệu", "Văn bản chưa có dòng Quốc hiệu."),
+    "national_motto": ("Thiếu tiêu ngữ", "Văn bản chưa có dòng Tiêu ngữ."),
+    "document_symbol": ("Thiếu số, ký hiệu", "Văn bản chưa có dòng số, ký hiệu."),
+    "recipients": ("Thiếu nơi nhận", "Văn bản chưa có dòng Nơi nhận."),
+    "signature": ("Thiếu chữ ký", "Văn bản chưa có phần chữ ký của người có thẩm quyền."),
+}
+
+_ALIGNMENT_LABEL = {
+    "center": "Canh giữa",
+    "left": "Căn trái",
+    "right": "Căn phải",
+    "justify": "Căn đều",
+}
 
 
 def _emu_to_mm(emu: int | None) -> float | None:
@@ -31,15 +49,6 @@ def _emu_to_pt(emu: int | None) -> float | None:
     if emu is None:
         return None
     return round(emu / EMU_PER_PT, 1)
-
-
-def _is_likely_body_paragraph(text: str) -> bool:
-    stripped = text.strip()
-    if len(stripped) < 40:
-        return False
-    if stripped.isupper():
-        return False
-    return True
 
 
 def _effective_run_font(run, paragraph, doc: Document) -> str | None:
@@ -64,6 +73,106 @@ def _effective_run_size_pt(run, paragraph, doc: Document) -> float | None:
     return None
 
 
+def _size_expected(fmt: ComponentFormat) -> str:
+    if fmt.size_pt_min == fmt.size_pt_max:
+        return f"{fmt.size_pt_min:.0f}pt"
+    return f"{fmt.size_pt_min:.0f}–{fmt.size_pt_max:.0f}pt"
+
+
+def _run_style_differs(run, fmt: ComponentFormat) -> bool:
+    if fmt.bold is True and run.bold is not True:
+        return True
+    if fmt.bold is False and run.bold is True:
+        return True
+    if fmt.italic is True and run.italic is not True:
+        return True
+    if fmt.italic is False and run.italic is True:
+        return True
+    return False
+
+
+def _style_expected(fmt: ComponentFormat) -> str:
+    parts: list[str] = []
+    if fmt.bold is True:
+        parts.append("đậm")
+    elif fmt.bold is False:
+        parts.append("không đậm")
+    if fmt.italic is True:
+        parts.append("nghiêng")
+    elif fmt.italic is False:
+        parts.append("đứng")
+    return ", ".join(parts) if parts else "Theo chuẩn"
+
+
+def _check_component_format(
+    add_paragraph_issue,
+    para,
+    role: ParagraphRole,
+    standard: DocumentStandard,
+    doc: Document,
+    loc: str,
+    preview: str,
+) -> None:
+    fmt = component_format(standard, role)
+    if fmt is None:
+        return
+    label = {
+        ParagraphRole.NATIONAL_NAME: "quốc hiệu",
+        ParagraphRole.NATIONAL_MOTTO: "tiêu ngữ",
+        ParagraphRole.DOCUMENT_SYMBOL: "số, ký hiệu",
+        ParagraphRole.PLACE_AND_DATE: "địa danh và ngày ban hành",
+        ParagraphRole.DOCUMENT_TITLE: "trích yếu",
+        ParagraphRole.RECIPIENTS: "nơi nhận",
+        ParagraphRole.SIGNATURE: "chữ ký",
+    }.get(role, "thành phần")
+    wrong_sizes: set[str] = set()
+    style_wrong = False
+    for run in para.runs:
+        if not run.text.strip():
+            continue
+        size_pt = _effective_run_size_pt(run, para, doc)
+        if size_pt is None or size_pt < fmt.size_pt_min or size_pt > fmt.size_pt_max:
+            wrong_sizes.add(f"{size_pt}pt" if size_pt is not None else "Chưa đặt")
+        if _run_style_differs(run, fmt):
+            style_wrong = True
+    if wrong_sizes:
+        add_paragraph_issue(
+            rule_id="component_size",
+            category="component",
+            severity="error",
+            title=f"Cỡ chữ {label} chưa đúng",
+            message=f"Đoạn \"{preview}\" có cỡ chữ ngoài chuẩn của {label}.",
+            location=loc,
+            current_value=", ".join(sorted(wrong_sizes)),
+            expected_value=_size_expected(fmt),
+            reference=fmt.reference,
+        )
+    if style_wrong:
+        add_paragraph_issue(
+            rule_id="component_style",
+            category="component",
+            severity="warning",
+            title=f"Kiểu chữ {label} chưa đúng",
+            message=f"Đoạn \"{preview}\" chưa đúng đậm hoặc nghiêng theo chuẩn của {label}.",
+            location=loc,
+            current_value="Khác kiểu chữ quy định",
+            expected_value=_style_expected(fmt),
+            reference=fmt.reference,
+        )
+    if fmt.alignment and paragraph_alignment_token(para) != fmt.alignment:
+        add_paragraph_issue(
+            rule_id="component_alignment",
+            category="component",
+            severity="warning",
+            title=f"Căn lề {label} chưa đúng",
+            message=f"Đoạn \"{preview}\" chưa căn theo chuẩn của {label}.",
+            location=loc,
+            current_value=_ALIGNMENT_LABEL.get(paragraph_alignment_token(para), paragraph_alignment_token(para)),
+            expected_value=_ALIGNMENT_LABEL.get(fmt.alignment, fmt.alignment),
+            reference=fmt.reference,
+        )
+
+
 def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -> AnalysisResult:
     doc = Document(BytesIO(data))
     issues: list[Issue] = []
@@ -85,6 +194,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
         section_index: int | None = None,
         start: int | None = None,
         end: int | None = None,
+        component: str | None = None,
     ) -> None:
         nonlocal counter
         counter += 1
@@ -101,6 +211,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 expected_value=expected_value,
                 reference=reference or standard.reference,
                 auto_fixable=auto_fixable,
+                component=component,
                 paragraph_index=paragraph_index,
                 section_index=section_index,
                 start=start,
@@ -159,6 +270,9 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     section_index=idx,
                 )
 
+    roles = classify_paragraphs(doc, standard)
+    first_body = next((index for index, role in enumerate(roles) if role == ParagraphRole.BODY), None)
+
     # 2. Paragraphs: typography, paragraph formatting, administrative rules
     for p_idx, para in enumerate(doc.paragraphs, start=1):
         text = para.text
@@ -166,6 +280,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
         if not stripped:
             continue
         loc = f"Đoạn {p_idx}"
+        role = roles[p_idx - 1]
         para_section = section_for.get(p_idx)
         preview = stripped[:60] + ("…" if len(stripped) > 60 else "")
         lead = len(text) - len(text.lstrip())
@@ -190,6 +305,8 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             expected_value: str,
             start: int | None = None,
             end: int | None = None,
+            reference: str = "",
+            auto_fixable: bool = True,
         ) -> None:
             add_issue(
                 rule_id=rule_id,
@@ -200,10 +317,13 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 location=location,
                 current_value=current_value,
                 expected_value=expected_value,
+                reference=reference,
+                auto_fixable=auto_fixable,
                 paragraph_index=p_idx,
                 section_index=para_section,
                 start=start,
                 end=end,
+                component=role.value,
             )
 
         if wrong_fonts:
@@ -218,8 +338,8 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 expected_value=standard.font_name,
             )
 
-        # Body font size & paragraph formatting
-        if _is_likely_body_paragraph(stripped):
+        # Body font size & paragraph formatting. Only a paragraph classified as body.
+        if role == ParagraphRole.BODY:
             wrong_sizes: set[str] = set()
             for run in para.runs:
                 if not run.text.strip():
@@ -326,9 +446,10 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 end=space_end,
             )
 
-        # Administrative: Quốc hiệu / Tiêu ngữ check
+        # Administrative: Quốc hiệu / Tiêu ngữ check. Wording only; the fixer may
+        # replace these two sentences when the user selects this existing rule.
         upper_no_extra = " ".join(stripped.split()).upper()
-        if "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" in upper_no_extra or "CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM" in upper_no_extra:
+        if any(marker.upper() in upper_no_extra for marker in standard.national_name_markers):
             if stripped != standard.national_motto_top:
                 add_paragraph_issue(
                     rule_id="national_motto",
@@ -342,7 +463,9 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     start=lead,
                     end=lead + len(stripped),
                 )
-        if "độc lập" in stripped.lower() and "hạnh phúc" in stripped.lower():
+        if standard.national_motto_markers and all(
+            marker.lower() in stripped.lower() for marker in standard.national_motto_markers
+        ):
             if stripped != standard.national_motto_sub:
                 add_paragraph_issue(
                     rule_id="national_motto",
@@ -356,6 +479,71 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     start=lead,
                     end=lead + len(stripped),
                 )
+
+        _check_component_format(
+            add_paragraph_issue,
+            para,
+            role,
+            standard,
+            doc,
+            loc,
+            preview,
+        )
+        if (
+            first_body is not None
+            and p_idx - 1 > first_body
+            and role in (ParagraphRole.NATIONAL_NAME, ParagraphRole.NATIONAL_MOTTO)
+        ):
+            placed = component_format(standard, role)
+            add_paragraph_issue(
+                rule_id="component_position",
+                category="component",
+                severity="warning",
+                title="Quốc hiệu hoặc tiêu ngữ không ở phần đầu",
+                message="Quốc hiệu và tiêu ngữ phải ở phía trên cùng, trước phần nội dung.",
+                location=loc,
+                current_value=stripped,
+                expected_value="Phía trên cùng, trước nội dung",
+                reference=placed.reference if placed else standard.reference,
+                auto_fixable=False,
+            )
+
+    has_paragraph_text = any(paragraph.text.strip() for paragraph in doc.paragraphs)
+    if doc.tables and not has_paragraph_text:
+        add_issue(
+            rule_id="unparsed_region",
+            category="component",
+            severity="warning",
+            title="Có vùng không đọc được thành đoạn",
+            message="Tệp chỉ có bảng. Công cụ không gán vai trong bảng và không sửa chữ trong ô.",
+            location="Bảng",
+            current_value="Có bảng",
+            expected_value="Thành phần thể thức nằm ở đoạn văn",
+            auto_fixable=False,
+            section_index=1 if doc.sections else None,
+        )
+    elif has_paragraph_text:
+        present = {role.value for role in roles}
+        for component_id in standard.required_components:
+            if component_id in present:
+                continue
+            title, message = _MISSING_COMPONENT.get(
+                component_id,
+                ("Thiếu thành phần thể thức", "Văn bản còn thiếu một thành phần thể thức."),
+            )
+            add_issue(
+                rule_id=component_id,
+                category="component",
+                severity="error",
+                title=title,
+                message=message,
+                location="Toàn văn bản",
+                current_value="Không có",
+                expected_value="Có thành phần này",
+                auto_fixable=False,
+                section_index=1 if doc.sections else None,
+                component=component_id,
+            )
 
     errors = sum(1 for item in issues if item.severity == "error")
     warnings = sum(1 for item in issues if item.severity == "warning")
@@ -379,4 +567,5 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
         pagination=pagination,
         pages=pages,
         sections=sections,
+        roles=[role.value for role in roles],
     )
