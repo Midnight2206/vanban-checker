@@ -4,7 +4,7 @@ import re
 from io import BytesIO
 
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
 from app.engine.pagination import read_pagination
@@ -38,6 +38,43 @@ _ALIGNMENT_LABEL = {
     "right": "Căn phải",
     "justify": "Căn đều",
 }
+
+
+def _pt_label(spacing) -> str:
+    pt = float(spacing.pt)
+    if abs(pt - round(pt)) < 0.05:
+        return f"{int(round(pt))}pt"
+    return f"{pt:.1f}pt"
+
+
+_MULTIPLE_LINE_RULES = frozenset(
+    {
+        WD_LINE_SPACING.SINGLE,
+        WD_LINE_SPACING.ONE_POINT_FIVE,
+        WD_LINE_SPACING.DOUBLE,
+        WD_LINE_SPACING.MULTIPLE,
+    }
+)
+
+
+def _body_line_spacing(paragraph_format, standard: DocumentStandard) -> tuple[str, str] | None:
+    """Return current and expected labels when body line spacing is outside the standard.
+
+    Single, 1.5, double, and other multiples are the float already on the paragraph.
+    Exact and at-least stay lengths: dividing by 12pt would invent a multiple.
+    """
+    rule = paragraph_format.line_spacing_rule
+    spacing = paragraph_format.line_spacing
+    expected = f"{standard.line_spacing_min:.1f}–{standard.line_spacing_max:.1f}"
+    if rule in (WD_LINE_SPACING.EXACTLY, WD_LINE_SPACING.AT_LEAST) and spacing is not None:
+        label = "Cố định" if rule == WD_LINE_SPACING.EXACTLY else "Tối thiểu"
+        return f"{label} {_pt_label(spacing)}", expected
+    if rule not in _MULTIPLE_LINE_RULES or not isinstance(spacing, float):
+        return None
+    if spacing < standard.line_spacing_min - 1e-6 or spacing > standard.line_spacing_max + 1e-6:
+        shown = f"{spacing:.2f}".rstrip("0").rstrip(".")
+        return shown, expected
+    return None
 
 
 def _emu_to_mm(emu: int | None) -> float | None:
@@ -423,6 +460,24 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     location=loc,
                     current_value=f"{indent_mm} mm" if indent_mm is not None else "0 mm",
                     expected_value=f"{standard.first_line_indent_mm_min:.0f}–{standard.first_line_indent_mm_max:.1f} mm",
+                )
+
+            line_spacing = _body_line_spacing(pf, standard)
+            if line_spacing is not None:
+                current_spacing, expected_spacing = line_spacing
+                add_paragraph_issue(
+                    rule_id="line_spacing",
+                    category="paragraph",
+                    severity="warning",
+                    title="Giãn dòng nội dung chưa đúng",
+                    message=(
+                        "Khoảng cách giữa các dòng của đoạn nội dung phải từ "
+                        f"{standard.line_spacing_min:.1f} đến {standard.line_spacing_max:.1f}."
+                    ),
+                    location=loc,
+                    current_value=current_spacing,
+                    expected_value=expected_spacing,
+                    reference=standard.line_spacing_reference or standard.reference,
                 )
 
         # Administrative: date format (ngày < 10 or tháng 1, 2 must have leading 0)

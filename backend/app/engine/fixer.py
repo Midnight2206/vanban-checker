@@ -26,6 +26,7 @@ ALL_FIXABLE_RULES = {
     "body_alignment",
     "space_after",
     "first_line_indent",
+    "line_spacing",
     "date_format",
     "extra_whitespace",
     "national_motto",
@@ -141,6 +142,8 @@ def fix_docx_bytes(
                 pf.space_after = Pt(standard.space_after_pt_default)
             if "first_line_indent" in rules:
                 pf.first_line_indent = Mm(standard.first_line_indent_mm_default)
+            if "line_spacing" in rules:
+                pf.line_spacing = standard.line_spacing_default
 
     out = BytesIO()
     doc.save(out)

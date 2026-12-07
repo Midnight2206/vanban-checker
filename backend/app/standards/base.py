@@ -82,3 +82,5 @@ class DocumentStandard:
     document_title_format: ComponentFormat | None = None
     recipients_format: ComponentFormat | None = None
     signature_format: ComponentFormat | None = None
+    # Empty when this standard has not cited a clause for the line-spacing range.
+    line_spacing_reference: str = ""
