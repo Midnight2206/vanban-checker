@@ -21,7 +21,7 @@ function ThemeSwitch({
   const labelId = useId();
   return (
     <div className="flex items-center justify-between gap-3">
-      <span id={labelId} className="text-sm font-medium text-foreground">
+      <span id={labelId} className="text-sm font-medium leading-snug text-foreground">
         {label}
       </span>
       <div className="flex items-center gap-2">
@@ -34,11 +34,11 @@ function ThemeSwitch({
           aria-checked={checked}
           aria-labelledby={labelId}
           onClick={() => onChange(!checked)}
-          className="relative h-8 w-14 cursor-pointer rounded-full bg-muted"
+          className="hit relative w-16 cursor-pointer rounded-full bg-muted"
         >
           <span
-            className={`absolute top-1 h-6 w-6 rounded-full bg-primary shadow-sm ${
-              checked ? "left-7" : "left-1"
+            className={`absolute left-1 top-1 h-9 w-9 rounded-full bg-primary shadow-sm transition-transform duration-150 ${
+              checked ? "translate-x-5" : "translate-x-0"
             }`}
           />
         </button>
@@ -75,26 +75,24 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-20 bg-header text-header-foreground">
+    <header className="sticky top-0 z-20 border-b border-border bg-background">
+      <div className="h-1 bg-header" aria-hidden />
       <a
         href="#noi-dung"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-10 focus:top-3 focus:z-30 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-40 focus:bg-card focus:px-3 focus:py-2 focus:text-foreground"
       >
         Bỏ qua phần đầu
       </a>
-      <div className="flex items-center justify-between gap-4 py-3 pl-10 pr-8">
-        <a href="#noi-dung" className="flex min-h-11 cursor-pointer flex-col items-start gap-1 rounded-md">
-          <span className="flex items-center gap-3">
-            <img
-              src="/midnight_favicon_transparent_final.png"
-              alt=""
-              width={40}
-              height={40}
-              className="h-10 w-10"
-            />
-            <span className="text-base font-semibold leading-tight tracking-tight">Văn bản Checker</span>
-          </span>
-          <span className="text-sm leading-tight opacity-90">Chuẩn hoá thể thức văn bản hành chính</span>
+      <div className="bar-safe flex items-center justify-between gap-3 py-1">
+        <a href="#noi-dung" className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2">
+          <img
+            src="/midnight_favicon_transparent_final.png"
+            alt=""
+            width={28}
+            height={28}
+            className="h-7 w-7 shrink-0"
+          />
+          <span className="truncate text-sm font-semibold leading-snug">Văn bản Checker</span>
         </a>
 
         <div className="relative" ref={rootRef}>
@@ -104,7 +102,7 @@ export function SiteHeader() {
             aria-expanded={open}
             aria-controls={menuId}
             onClick={() => setOpen((value) => !value)}
-            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/30 bg-white/15 px-4 text-sm font-medium text-header-foreground hover:bg-white/25"
+            className="hit inline-flex items-center gap-2 border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted"
           >
             <Palette className="h-4 w-4" aria-hidden />
             Màu
@@ -114,7 +112,7 @@ export function SiteHeader() {
               id={menuId}
               role="dialog"
               aria-label="Chọn màu giao diện"
-              className="absolute right-0 z-30 mt-2 w-80 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-lg"
+              className="sheet absolute right-0 z-30 mt-2 w-[min(18.5rem,calc(100vw-2rem))] p-4 shadow-lg"
             >
               <div className="flex flex-col gap-4">
                 <ThemeSwitch
@@ -143,7 +141,7 @@ export function SiteHeader() {
                           aria-pressed={selected}
                           aria-label={palette.name}
                           onClick={() => setPalette(palette.id as PaletteId)}
-                          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full"
+                          className="inline-flex h-11 w-11 cursor-pointer items-center justify-center"
                         >
                           <span
                             className={`h-7 w-7 rounded-full ${

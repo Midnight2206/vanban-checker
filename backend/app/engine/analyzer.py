@@ -7,6 +7,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
+from app.engine.pagination import read_pagination
 from app.standards.base import DocumentStandard
 
 EMU_PER_MM = 36000.0
@@ -80,6 +81,10 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
         expected_value: str,
         reference: str = "",
         auto_fixable: bool = True,
+        paragraph_index: int | None = None,
+        section_index: int | None = None,
+        start: int | None = None,
+        end: int | None = None,
     ) -> None:
         nonlocal counter
         counter += 1
@@ -96,8 +101,20 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 expected_value=expected_value,
                 reference=reference or standard.reference,
                 auto_fixable=auto_fixable,
+                paragraph_index=paragraph_index,
+                section_index=section_index,
+                start=start,
+                end=end,
             )
         )
+
+    section_for: dict[int, int] = {}
+    section_cursor = 1
+    for p_idx, para in enumerate(doc.paragraphs, start=1):
+        section_for[p_idx] = section_cursor
+        p_pr = para._p.pPr
+        if p_pr is not None and p_pr.sectPr is not None:
+            section_cursor += 1
 
     # 1. Page size & margins
     for idx, section in enumerate(doc.sections, start=1):
@@ -118,6 +135,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     location=loc,
                     current_value=f"{w_mm} × {h_mm} mm",
                     expected_value=f"{standard.page_width_mm} × {standard.page_height_mm} mm",
+                    section_index=idx,
                 )
 
         m = standard.margins
@@ -138,6 +156,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     location=loc,
                     current_value=f"{actual} mm" if actual is not None else "Chưa thiết lập",
                     expected_value=f"{lo:.0f}–{hi:.0f} mm",
+                    section_index=idx,
                 )
 
     # 2. Paragraphs: typography, paragraph formatting, administrative rules
@@ -147,7 +166,9 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
         if not stripped:
             continue
         loc = f"Đoạn {p_idx}"
+        para_section = section_for.get(p_idx)
         preview = stripped[:60] + ("…" if len(stripped) > 60 else "")
+        lead = len(text) - len(text.lstrip())
 
         # Font family
         wrong_fonts: set[str] = set()
@@ -157,8 +178,36 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             font = _effective_run_font(run, para, doc)
             if font is None or font.lower() != standard.font_name.lower():
                 wrong_fonts.add(font or "Mặc định")
-        if wrong_fonts:
+        def add_paragraph_issue(
+            *,
+            rule_id: str,
+            category: str,
+            severity: str,
+            title: str,
+            message: str,
+            location: str,
+            current_value: str,
+            expected_value: str,
+            start: int | None = None,
+            end: int | None = None,
+        ) -> None:
             add_issue(
+                rule_id=rule_id,
+                category=category,
+                severity=severity,
+                title=title,
+                message=message,
+                location=location,
+                current_value=current_value,
+                expected_value=expected_value,
+                paragraph_index=p_idx,
+                section_index=para_section,
+                start=start,
+                end=end,
+            )
+
+        if wrong_fonts:
+            add_paragraph_issue(
                 rule_id="font_name",
                 category="typography",
                 severity="error",
@@ -184,7 +233,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     if standard.body_size_pt_min == standard.body_size_pt_max
                     else f"{standard.body_size_pt_min:.0f}–{standard.body_size_pt_max:.0f}pt"
                 )
-                add_issue(
+                add_paragraph_issue(
                     rule_id="font_size",
                     category="typography",
                     severity="error",
@@ -197,7 +246,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
 
             pf = para.paragraph_format
             if pf.alignment not in (WD_ALIGN_PARAGRAPH.JUSTIFY,):
-                add_issue(
+                add_paragraph_issue(
                     rule_id="body_alignment",
                     category="paragraph",
                     severity="warning",
@@ -210,7 +259,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
 
             space_after = _emu_to_pt(pf.space_after)
             if space_after is None or space_after < standard.space_after_pt_min:
-                add_issue(
+                add_paragraph_issue(
                     rule_id="space_after",
                     category="paragraph",
                     severity="warning",
@@ -223,7 +272,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
 
             indent_mm = _emu_to_mm(pf.first_line_indent)
             if indent_mm is None or indent_mm < standard.first_line_indent_mm_min - 0.5 or indent_mm > standard.first_line_indent_mm_max + 0.5:
-                add_issue(
+                add_paragraph_issue(
                     rule_id="first_line_indent",
                     category="paragraph",
                     severity="warning",
@@ -243,7 +292,7 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             if needs_zero_day or needs_zero_month:
                 fixed_day = f"{day_val:02d}" if day_val < 10 else day_str
                 fixed_month = f"{month_val:02d}" if month_val in (1, 2) else month_str
-                add_issue(
+                add_paragraph_issue(
                     rule_id="date_format",
                     category="administrative",
                     severity="error",
@@ -252,11 +301,19 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     location=loc,
                     current_value=match.group(0),
                     expected_value=f"{match.group(1)} {fixed_day} {match.group(3)} {fixed_month} {match.group(5)} {match.group(6)}",
+                    start=lead + match.start(),
+                    end=lead + match.end(),
                 )
 
         # Administrative: extra whitespace / space before punctuation
-        if MULTI_SPACE_PATTERN.search(text) or SPACE_BEFORE_PUNCT_PATTERN.search(text):
-            add_issue(
+        space_spans = [
+            match.span()
+            for pattern in (MULTI_SPACE_PATTERN, SPACE_BEFORE_PUNCT_PATTERN)
+            if (match := pattern.search(text))
+        ]
+        if space_spans:
+            space_start, space_end = min(space_spans)
+            add_paragraph_issue(
                 rule_id="extra_whitespace",
                 category="administrative",
                 severity="warning",
@@ -265,13 +322,15 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 location=loc,
                 current_value="Có khoảng trắng thừa",
                 expected_value="1 dấu cách giữa các từ, không cách trước dấu câu",
+                start=space_start,
+                end=space_end,
             )
 
         # Administrative: Quốc hiệu / Tiêu ngữ check
         upper_no_extra = " ".join(stripped.split()).upper()
         if "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" in upper_no_extra or "CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM" in upper_no_extra:
             if stripped != standard.national_motto_top:
-                add_issue(
+                add_paragraph_issue(
                     rule_id="national_motto",
                     category="administrative",
                     severity="error",
@@ -280,10 +339,12 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     location=loc,
                     current_value=stripped,
                     expected_value=standard.national_motto_top,
+                    start=lead,
+                    end=lead + len(stripped),
                 )
         if "độc lập" in stripped.lower() and "hạnh phúc" in stripped.lower():
             if stripped != standard.national_motto_sub:
-                add_issue(
+                add_paragraph_issue(
                     rule_id="national_motto",
                     category="administrative",
                     severity="error",
@@ -292,11 +353,14 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     location=loc,
                     current_value=stripped,
                     expected_value=standard.national_motto_sub,
+                    start=lead,
+                    end=lead + len(stripped),
                 )
 
     errors = sum(1 for item in issues if item.severity == "error")
     warnings = sum(1 for item in issues if item.severity == "warning")
     auto_fixable = sum(1 for item in issues if item.auto_fixable)
+    pages, sections, pagination = read_pagination(doc)
 
     return AnalysisResult(
         filename=filename,
@@ -311,4 +375,8 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             section_count=len(doc.sections),
         ),
         issues=issues,
+        page_count=len(pages),
+        pagination=pagination,
+        pages=pages,
+        sections=sections,
     )

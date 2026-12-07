@@ -1,13 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Be_Vietnam_Pro } from "next/font/google";
 import Script from "next/script";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { themeBootScript } from "@/theme/theme";
 import "./globals.css";
 
+const beVietnam = Be_Vietnam_Pro({
+  subsets: ["vietnamese", "latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-be-vietnam",
+});
+
 export const metadata: Metadata = {
-  title: "Kiểm tra & Chuẩn hoá Văn bản",
-  description: "Phát hiện lỗi thể thức soạn thảo văn bản và tự động chuẩn hoá file .docx theo thông tư hiện hành.",
+  title: "Kiểm tra thể thức",
+  description: "Kiểm tra thể thức văn bản .docx theo Nghị định 30/2020/NĐ-CP.",
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -19,19 +27,26 @@ export const metadata: Metadata = {
   manifest: "/site.webmanifest",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="vi"
+      className={beVietnam.variable}
       data-mode="light"
       data-contrast="normal"
       data-palette="cong-vu"
       suppressHydrationWarning
     >
       <head>
-        <meta name="theme-color" content="#1E40AF" />
+        <meta name="theme-color" content="#D5DEE3" />
       </head>
-      <body className="min-h-screen bg-background text-foreground antialiased">
+      <body className={`${beVietnam.className} min-h-screen bg-background text-foreground antialiased`}>
         <Script id="theme-boot" strategy="beforeInteractive">
           {themeBootScript}
         </Script>
