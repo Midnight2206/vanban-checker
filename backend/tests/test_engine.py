@@ -50,7 +50,15 @@ def test_analyze_detects_and_fixer_resolves_issues():
 
     fixed = fix_docx_bytes(raw, standard)
     after = analyze_docx_bytes(fixed, "mau_fixed.docx", standard)
-    assert after.summary.total_issues == 0
+    # The sample never had a tiêu ngữ, số ký hiệu, nơi nhận, or chữ ký.
+    # Those stay as errors the fixer is not allowed to invent.
+    assert [issue.rule_id for issue in after.issues] == [
+        "national_motto",
+        "document_symbol",
+        "recipients",
+        "signature",
+    ]
+    assert all(issue.auto_fixable is False and issue.paragraph_index is None for issue in after.issues)
 
 
 def test_fixer_keeps_body_wording_while_fixing_page():

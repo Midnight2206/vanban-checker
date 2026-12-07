@@ -11,8 +11,8 @@ from app.engine.analyzer import (
     DATE_PATTERN,
     MULTI_SPACE_PATTERN,
     SPACE_BEFORE_PUNCT_PATTERN,
-    _is_likely_body_paragraph,
 )
+from app.engine.roles import ParagraphRole, classify_paragraphs, component_format, set_paragraph_alignment
 from app.standards.base import DocumentStandard
 
 ALL_FIXABLE_RULES = {
@@ -29,6 +29,9 @@ ALL_FIXABLE_RULES = {
     "date_format",
     "extra_whitespace",
     "national_motto",
+    "component_size",
+    "component_alignment",
+    "component_style",
 }
 
 
@@ -90,23 +93,24 @@ def fix_docx_bytes(
         doc.styles["Normal"].font.name = standard.font_name
 
     # 3. Paragraphs
-    for para in doc.paragraphs:
+    roles = classify_paragraphs(doc, standard)
+    for para, role in zip(doc.paragraphs, roles):
         stripped = para.text.strip()
         if not stripped:
             continue
 
-        is_body = _is_likely_body_paragraph(stripped)
+        is_body = role == ParagraphRole.BODY
 
         if "national_motto" in rules:
             upper_norm = " ".join(stripped.split()).upper()
-            if (
-                "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" in upper_norm
-                or "CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM" in upper_norm
-            ):
+            if any(marker.upper() in upper_norm for marker in standard.national_name_markers):
                 para.text = standard.national_motto_top
-            elif "độc lập" in stripped.lower() and "hạnh phúc" in stripped.lower():
+            elif standard.national_motto_markers and all(
+                marker.lower() in stripped.lower() for marker in standard.national_motto_markers
+            ):
                 para.text = standard.national_motto_sub
 
+        fmt = component_format(standard, role)
         for run in para.runs:
             if not run.text:
                 continue
@@ -118,6 +122,16 @@ def fix_docx_bytes(
                 _set_run_font(run, standard.font_name)
             if "font_size" in rules and is_body:
                 run.font.size = Pt(standard.body_size_pt_default)
+            if fmt is not None and "component_size" in rules:
+                run.font.size = Pt(fmt.size_pt_default)
+            if fmt is not None and "component_style" in rules:
+                if fmt.bold is not None:
+                    run.bold = fmt.bold
+                if fmt.italic is not None:
+                    run.italic = fmt.italic
+
+        if fmt is not None and "component_alignment" in rules and fmt.alignment:
+            set_paragraph_alignment(para, fmt.alignment)
 
         if is_body:
             pf = para.paragraph_format
