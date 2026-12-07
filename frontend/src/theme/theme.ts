@@ -53,10 +53,11 @@ export function applyTheme(choice: ThemeChoice) {
   root.dataset.mode = choice.mode;
   root.dataset.contrast = choice.contrast;
   root.dataset.palette = choice.palette;
+  root.style.colorScheme = choice.mode;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) {
     const styles = getComputedStyle(root);
-    themeColor.setAttribute("content", styles.getPropertyValue("--primary").trim());
+    themeColor.setAttribute("content", styles.getPropertyValue("--background").trim());
   }
 }
 
@@ -65,4 +66,4 @@ export function storeTheme(choice: ThemeChoice) {
   applyTheme(choice);
 }
 
-export const themeBootScript = `(function(){try{var raw=localStorage.getItem("${THEME_STORAGE_KEY}");var t=raw?JSON.parse(raw):null;var mode=t&&(t.mode==="dark"||t.mode==="light")?t.mode:"light";var contrast=t&&t.contrast==="high"?"high":"normal";var allowed={${PALETTES.map((item) => `"${item.id}":1`).join(",")}};var palette=t&&allowed[t.palette]?t.palette:"cong-vu";var el=document.documentElement;el.dataset.mode=mode;el.dataset.contrast=contrast;el.dataset.palette=palette;}catch(e){}})();`;
+export const themeBootScript = `(function(){try{var raw=localStorage.getItem("${THEME_STORAGE_KEY}");var t=raw?JSON.parse(raw):null;var mode=t&&(t.mode==="dark"||t.mode==="light")?t.mode:"light";var contrast=t&&t.contrast==="high"?"high":"normal";var allowed={${PALETTES.map((item) => `"${item.id}":1`).join(",")}};var palette=t&&allowed[t.palette]?t.palette:"cong-vu";var el=document.documentElement;el.dataset.mode=mode;el.dataset.contrast=contrast;el.dataset.palette=palette;el.style.colorScheme=mode;var bg=contrast==="high"?(mode==="dark"?"#000000":"#ffffff"):(mode==="dark"?"#101614":"#D5DEE3");var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",bg);}catch(e){}})();`;

@@ -4,37 +4,44 @@
 
 :root,
 [data-mode="light"] {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --border: #cbd5e1;
+  color-scheme: light;
+  --background: #d5dee3;
+  --foreground: #17211c;
+  --card: #f6f7f4;
+  --card-foreground: #17211c;
+  --muted: #e7eeea;
+  --muted-foreground: #3c4a44;
+  --border: #c3cdd1;
   --border-width: 1px;
-  --danger: #b91c1c;
-  --danger-soft: #fef2f2;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
-  --success: #047857;
-  --success-soft: #ecfdf5;
+  --danger: #9e1b1b;
+  --danger-soft: #f8e9e7;
+  --warning: #8a4e08;
+  --warning-soft: #f8f0e2;
+  --success: #0e6a3a;
+  --success-soft: #e6f3ec;
   --ring: var(--primary);
+  --space-page: 1rem;
+  --space-page-lg: 2rem;
+  --space-stack: 1.25rem;
+  --control-h: 2.75rem;
+  --sheet-radius: 2px;
 }
 
 [data-mode="dark"] {
-  --background: #0b1220;
-  --foreground: #f8fafc;
-  --card: #111827;
-  --card-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #cbd5e1;
-  --border: #334155;
-  --danger: #fca5a5;
-  --danger-soft: #450a0a;
-  --warning: #fcd34d;
-  --warning-soft: #451a03;
-  --success: #6ee7b7;
-  --success-soft: #022c22;
+  color-scheme: dark;
+  --background: #101614;
+  --foreground: #e7eeea;
+  --card: #1a221f;
+  --card-foreground: #e7eeea;
+  --muted: #24302b;
+  --muted-foreground: #c3d0c9;
+  --border: #3c4c46;
+  --danger: #f3b7b0;
+  --danger-soft: #3a1816;
+  --warning: #f0c27a;
+  --warning-soft: #3a2a10;
+  --success: #8ed4ae;
+  --success-soft: #10281c;
   --ring: var(--primary);
 }
 
@@ -207,9 +214,98 @@
   --primary-soft: #000000;
 }
 
+@layer components {
+  .page-shell {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding: var(--space-stack) var(--space-page) 2rem;
+  }
+
+  .bar-safe {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  .sheet {
+    border-style: solid;
+    border-width: var(--border-width);
+    border-color: var(--border);
+    border-radius: var(--sheet-radius);
+    background: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .hit {
+    min-height: var(--control-h);
+    border-radius: var(--sheet-radius);
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+
+  .select-field {
+    min-height: var(--control-h);
+    width: 100%;
+    border-style: solid;
+    border-width: var(--border-width);
+    border-color: var(--border);
+    border-radius: var(--sheet-radius);
+    background-color: var(--card);
+    color: var(--foreground);
+    padding-inline: 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    width: 100%;
+    min-height: var(--control-h);
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--sheet-radius);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    touch-action: manipulation;
+    cursor: pointer;
+    transition: background-color 150ms ease;
+  }
+
+  .btn-primary:hover {
+    background: var(--primary-hover);
+  }
+
+  .btn-primary:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-shell {
+    padding-inline: var(--space-page-lg);
+  }
+
+  .bar-safe {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
+  font-family: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+#noi-dung {
+  scroll-margin-top: 4.5rem;
 }
 
 .border {
@@ -220,9 +316,21 @@ body {
   border-bottom-width: 2px;
 }
 
+[data-contrast="high"] .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-top-width: 2px;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+  scroll-margin-top: 5rem;
+  scroll-margin-bottom: 5.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

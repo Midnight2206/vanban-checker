@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, Download, FileText, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Download } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
+const countFormat = new Intl.NumberFormat("vi-VN");
 
 interface StandardItem {
   id: string;
@@ -67,6 +68,11 @@ const FALLBACK_STANDARDS: StandardItem[] = [
   },
 ];
 
+function firstFile(list: FileList | null | undefined): File | null {
+  if (!list || list.length === 0) return null;
+  return list[0] ?? null;
+}
+
 export default function HomePage() {
   const [standards, setStandards] = useState<StandardItem[]>(FALLBACK_STANDARDS);
   const [standardId, setStandardId] = useState<string>("nd30_2020");
@@ -77,6 +83,9 @@ export default function HomePage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [fixing, setFixing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [dragOver, setDragOver] = useState(false);
+  const standardRef = useRef(standardId);
+  standardRef.current = standardId;
 
   useEffect(() => {
     fetch(`${API_BASE}/api/standards`)
@@ -115,6 +124,35 @@ export default function HomePage() {
     } finally {
       setAnalyzing(false);
     }
+  }
+
+  const analyzeRef = useRef(runAnalyze);
+  analyzeRef.current = runAnalyze;
+
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      const picked = firstFile(event.clipboardData?.files);
+      if (!picked) return;
+      event.preventDefault();
+      setFile(picked);
+      void analyzeRef.current(picked, standardRef.current);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
+
+  function acceptFile(picked: File | null) {
+    if (!picked) return;
+    setFile(picked);
+    void runAnalyze(picked, standardId);
   }
 
   async function handleFixAndDownload() {
@@ -172,211 +210,262 @@ export default function HomePage() {
     });
   }
 
+  const liveStatus = analyzing
+    ? "Đang kiểm tra…"
+    : result
+      ? result.summary.total_issues === 0
+        ? "Đạt thể thức"
+        : `${countFormat.format(result.summary.errors)} lỗi, ${countFormat.format(result.summary.warnings)} cảnh báo`
+      : "";
+
   return (
-    <main id="noi-dung" className="mx-auto max-w-5xl px-4 py-8">
-      <header className="mb-8 flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Kiểm tra &amp; Tự động sửa lỗi văn bản (.docx)
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Tải lên file Word để rà soát lề trang, phông chữ, cỡ chữ, căn lề, ngày tháng và tự động chuẩn hoá theo thông tư.
-        </p>
-      </header>
+    <main id="noi-dung" className="page-shell">
+      <h1 className="text-balance text-[1.75rem] font-semibold leading-snug text-foreground lg:text-[2rem]">
+        Kiểm tra thể thức
+      </h1>
+      <p className="sr-only" aria-live="polite">
+        {liveStatus}
+      </p>
 
-      <section className="mb-6 grid gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="standard-select" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Bộ quy chuẩn áp dụng
-          </label>
-          <select
-            id="standard-select"
-            value={standardId}
-            onChange={(e) => {
-              const next = e.target.value;
-              setStandardId(next);
-              if (file) void runAnalyze(file, next);
-            }}
-            className="h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground"
-          >
-            {standards.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.short_name} — {s.name}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-muted-foreground">
-            {standards.find((s) => s.id === standardId)?.description}
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Tệp văn bản (.docx)
-          </span>
-          <label className="flex cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-muted px-4 py-4 text-sm font-medium text-foreground transition hover:border-primary hover:bg-primary-soft">
-            <Upload className="h-5 w-5 text-primary" />
-            <span className="truncate">
-              {file ? file.name : "Chọn hoặc kéo thả file .docx vào đây"}
-            </span>
-            <input
-              type="file"
-              accept=".docx"
-              className="hidden"
+      <div className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-8">
+        <div className="grid min-w-0 gap-4 lg:sticky lg:top-20">
+          <div className="grid gap-1.5">
+            <label htmlFor="quy-chuan" className="text-sm font-medium leading-snug text-foreground">
+              Quy chuẩn
+            </label>
+            <select
+              id="quy-chuan"
+              name="standard_id"
+              autoComplete="off"
+              value={standardId}
               onChange={(e) => {
-                const picked = e.target.files?.[0];
-                if (!picked) return;
-                setFile(picked);
-                void runAnalyze(picked, standardId);
+                const next = e.target.value;
+                setStandardId(next);
+                if (file) void runAnalyze(file, next);
               }}
-            />
-          </label>
-        </div>
-      </section>
-
-      {errorMsg ? (
-        <div className="mb-6 flex items-center gap-2 rounded-xl border border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      ) : null}
-
-      {analyzing ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Đang phân tích văn bản…
-        </div>
-      ) : null}
-
-      {result ? (
-        <section className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-xs text-muted-foreground">Tổng phát hiện</p>
-              <p className="mt-1 text-2xl font-bold text-foreground">{result.summary.total_issues}</p>
-            </div>
-            <div className="rounded-xl border border-danger bg-danger-soft p-4">
-              <p className="text-xs text-danger">Lỗi thể thức</p>
-              <p className="mt-1 text-2xl font-bold text-danger">{result.summary.errors}</p>
-            </div>
-            <div className="rounded-xl border border-warning bg-warning-soft p-4">
-              <p className="text-xs text-warning">Cảnh báo</p>
-              <p className="mt-1 text-2xl font-bold text-warning">{result.summary.warnings}</p>
-            </div>
-            <div className="rounded-xl border border-success bg-success-soft p-4">
-              <p className="text-xs text-success">Tự sửa được</p>
-              <p className="mt-1 text-2xl font-bold text-success">{result.summary.auto_fixable}</p>
-            </div>
+              className="select-field"
+            >
+              {standards.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.short_name} — {s.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          {result.summary.total_issues === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-success bg-success-soft p-8 text-center">
-              <CheckCircle2 className="h-10 w-10 text-success" />
-              <h2 className="text-lg font-semibold text-success">Văn bản đạt chuẩn!</h2>
-              <p className="text-sm text-success">
-                Không phát hiện lỗi thể thức theo {result.standard_name}.
-              </p>
+          <div className="grid gap-1.5">
+            <label htmlFor="tep-docx" className="text-sm font-medium leading-snug text-foreground">
+              Tệp .docx
+            </label>
+            <div
+              className={`relative min-h-24 ${dragOver ? "sheet border-primary" : "sheet"}`}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setDragOver(true);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+                setDragOver(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDragOver(false);
+                acceptFile(firstFile(event.dataTransfer.files));
+              }}
+            >
+              <input
+                id="tep-docx"
+                name="file"
+                type="file"
+                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                aria-describedby="tep-trang-thai"
+                className="absolute inset-0 z-10 cursor-pointer opacity-0"
+                onChange={(e) => {
+                  const picked = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  acceptFile(picked);
+                }}
+              />
+              <div className="pointer-events-none flex min-h-24 items-center justify-between gap-3 px-3 py-3">
+                <p id="tep-trang-thai" className="min-w-0 truncate text-sm leading-snug text-foreground">
+                  {file ? file.name : "Chưa có tệp"}
+                </p>
+                <span className="shrink-0 text-sm font-medium text-primary">Chọn tệp</span>
+              </div>
             </div>
-          ) : (
-            <>
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground">Chọn nhóm lỗi để tự động sửa</h2>
-                    <p className="text-xs text-muted-foreground">
-                      Hệ thống giữ nguyên nội dung, bảng biểu và xuất ra file .docx mới.
+          </div>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          {errorMsg ? (
+            <div role="alert" className="sheet flex items-start gap-2 border-danger bg-danger-soft px-3 py-3 text-sm text-danger">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <p className="min-w-0 leading-snug">{errorMsg}</p>
+            </div>
+          ) : null}
+
+          {analyzing ? (
+            <p className="sheet px-4 py-8 text-center text-sm text-muted-foreground" aria-hidden>
+              Đang kiểm tra…
+            </p>
+          ) : null}
+
+          {result ? (
+            result.summary.total_issues === 0 ? (
+              <div className="sheet flex items-start gap-3 px-4 py-5">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden />
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold leading-snug text-success">Đạt thể thức</h2>
+                  <p className="text-pretty text-sm leading-snug text-success">
+                    Không có lỗi theo {result.standard_name}.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <section className="sheet min-w-0" aria-labelledby="ket-qua">
+                <div className="border-b border-border px-4 py-4">
+                  <h2 id="ket-qua" className="truncate text-sm font-medium leading-snug">
+                    {result.filename}
+                  </h2>
+                  <p className="truncate text-sm leading-snug text-muted-foreground">{result.standard_name}</p>
+                  <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                    <p className="flex items-baseline gap-2">
+                      <span
+                        className={`text-5xl font-semibold tabular-nums leading-none ${
+                          result.summary.errors > 0 ? "text-danger" : "text-success"
+                        }`}
+                      >
+                        {countFormat.format(result.summary.errors)}
+                      </span>
+                      <span className="text-base font-medium leading-snug">lỗi</span>
+                    </p>
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm leading-snug">
+                      <span>
+                        <span className="font-medium tabular-nums text-warning">
+                          {countFormat.format(result.summary.warnings)}
+                        </span>{" "}
+                        cảnh báo
+                      </span>
+                      <span>
+                        <span className="font-medium tabular-nums text-success">
+                          {countFormat.format(result.summary.auto_fixable)}
+                        </span>{" "}
+                        sửa được
+                      </span>
                     </p>
                   </div>
+                </div>
+
+                {uniqueFixableRules.length > 0 ? (
+                  <ul className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain border-b border-border px-4 py-3">
+                    {uniqueFixableRules.map(([ruleId, title]) => {
+                      const active = selectedRules.has(ruleId);
+                      return (
+                        <li key={ruleId} className="shrink-0">
+                          <label
+                            className={`hit inline-flex items-center gap-2 whitespace-nowrap border px-3 text-sm leading-snug ${
+                              active
+                                ? "border-primary bg-primary-soft text-foreground"
+                                : "border-border bg-card text-foreground"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={active}
+                              onChange={() => toggleRule(ruleId)}
+                            />
+                            {title}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+
+                <div className="border-b border-border px-4 py-3">
+                  <p className="mb-2 text-sm leading-snug text-warning">Chỉ đổi định dạng, không đổi chữ.</p>
                   <button
                     type="button"
                     disabled={fixing || selectedRules.size === 0}
                     onClick={() => void handleFixAndDownload()}
-                    className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
+                    className="btn-primary lg:w-auto lg:min-w-56"
                   >
-                    <Download className="h-4 w-4" />
-                    {fixing ? "Đang chuẩn hoá…" : `Tự động sửa (${selectedRules.size} nhóm) & Tải .docx`}
+                    <Download className="h-4 w-4" aria-hidden />
+                    {fixing ? "Đang sửa…" : "Sửa và tải về"}
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {uniqueFixableRules.map(([ruleId, title]) => {
-                    const active = selectedRules.has(ruleId);
+
+                <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-2">
+                  {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
+                    const active = category === key;
                     return (
-                      <label
-                        key={ruleId}
-                        className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setCategory(key)}
+                        className={`hit shrink-0 cursor-pointer border-b-2 bg-transparent px-3 text-sm font-medium leading-snug transition-colors duration-150 ${
                           active
-                            ? "border-primary bg-primary-soft text-primary"
-                            : "border-border bg-card text-muted-foreground"
+                            ? "border-foreground text-foreground"
+                            : "border-transparent text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={active}
-                          onChange={() => toggleRule(ruleId)}
-                          className="h-3.5 w-3.5 accent-primary"
-                        />
-                        {title}
-                      </label>
+                        {label}
+                      </button>
                     );
                   })}
                 </div>
-              </div>
 
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setCategory(key)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                      category === key
-                        ? "bg-foreground text-background"
-                        : "border border-border bg-card text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="space-y-2.5">
-                {filteredIssues.map((issue) => (
-                  <article
-                    key={issue.id}
-                    className="rounded-xl border border-border bg-card p-4 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5">
-                        {issue.severity === "error" ? (
-                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-                        ) : (
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                        )}
-                        <div>
-                          <h3 className="text-sm font-semibold text-foreground">{issue.title}</h3>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{issue.message}</p>
-                        </div>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-                        <FileText className="h-3 w-3" />
-                        {issue.location}
-                      </span>
-                    </div>
-                    <div className="mt-3 grid gap-2 rounded-lg bg-muted p-2.5 text-xs sm:grid-cols-2">
-                      <div>
-                        <span className="text-muted-foreground">Hiện tại: </span>
-                        <span className="font-medium text-danger">{issue.current_value}</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Chuẩn: </span>
-                        <span className="font-medium text-success">{issue.expected_value}</span>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      ) : null}
+                {filteredIssues.length === 0 ? (
+                  <p className="px-4 py-6 text-sm leading-snug text-muted-foreground">Không có mục trong nhóm này.</p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {filteredIssues.map((issue) => (
+                      <li key={issue.id} className="flex">
+                        <span
+                          className={`w-1 shrink-0 ${issue.severity === "error" ? "bg-danger" : "bg-warning"}`}
+                          aria-hidden
+                        />
+                        <article className="min-w-0 flex-1 px-4 py-3">
+                          <div className="flex items-start gap-2">
+                            {issue.severity === "error" ? (
+                              <AlertCircle className="mt-1 h-4 w-4 shrink-0 text-danger" aria-hidden />
+                            ) : (
+                              <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-warning" aria-hidden />
+                            )}
+                            <div className="min-w-0">
+                              <h3 className="text-pretty text-base font-semibold leading-snug">
+                                <span className="sr-only">{issue.severity === "error" ? "Lỗi. " : "Cảnh báo. "}</span>
+                                {issue.title}
+                              </h3>
+                              <p className="text-pretty text-sm leading-snug text-muted-foreground">{issue.message}</p>
+                              <p className="mt-1 text-sm leading-snug text-foreground">{issue.location}</p>
+                            </div>
+                          </div>
+                          <dl className="mt-3 grid gap-2 text-sm leading-snug sm:grid-cols-2">
+                            <div className="min-w-0">
+                              <dt className="text-muted-foreground">Hiện tại</dt>
+                              <dd className="break-words font-medium text-danger">{issue.current_value}</dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-muted-foreground">Chuẩn</dt>
+                              <dd className="break-words font-medium text-success">{issue.expected_value}</dd>
+                            </div>
+                          </dl>
+                        </article>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
+          ) : null}
+        </div>
+      </div>
     </main>
   );
 }
