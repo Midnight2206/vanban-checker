@@ -12,6 +12,7 @@ from fastapi.responses import Response
 
 from app.engine.analyzer import analyze_docx_bytes
 from app.engine.fixer import fix_docx_bytes
+from app.engine.spelling_check import check_docx_bytes
 from app.engine.format_config import load_format_config
 from app.engine.format_report import ExtractedHeader, FormatReport, PdfCheck
 from app.engine.normalize_paragraphs import normalize_paragraphs
@@ -143,6 +144,20 @@ async def api_normalize(
         return _normalize_copy(document, standard, rebuild_header=rebuild_header, dry_run=dry_run)
     except Exception:
         raise HTTPException(status_code=400, detail="Không xử lý được file .docx.") from None
+
+
+@app.post("/api/spelling")
+async def api_spelling(file: UploadFile = File(...)):
+    """Cảnh báo chính tả từ catalog trong repo. Không sửa chữ."""
+    content = await file.read()
+    _validate_docx(file, content)
+    try:
+        return check_docx_bytes(content)
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Không đọc được file .docx. Vui lòng kiểm tra file có bị hỏng không.",
+        ) from None
 
 
 def _normalize_copy(document, standard, *, rebuild_header: bool, dry_run: bool) -> FormatReport:
