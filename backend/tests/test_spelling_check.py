@@ -200,6 +200,8 @@ def test_dateline_samples_and_their_violations():
 
 def test_symbol_spacing_and_missing_colon():
     assert _warnings("Số: 15/QĐ-BNV") == []
+    assert _warnings("Số: 05/BNV-VP") == []
+    assert _warnings("Số: 12/UBND-VX") == []
     spaced = _warnings("Số: 15 / QĐ-BNV", "punct.symbol-tight")
     assert len(spaced) == 1
     assert spaced[0].quoted_form == "Số: 15/QĐ-BNV"
@@ -208,6 +210,12 @@ def test_symbol_spacing_and_missing_colon():
     missing = _warnings("Số 15/QĐ-BNV", "punct.symbol-tight")
     assert len(missing) == 1
     assert missing[0].quoted_form == "Số: 15/QĐ-BNV"
+    short = _warnings("Số: 5/BNV-VP", "punct.symbol-tight")
+    assert len(short) == 1
+    assert short[0].quoted_form == "Số: 05/BNV-VP"
+    other = _warnings("Số: 5/QĐ-BNV", "punct.symbol-tight")
+    assert len(other) == 1
+    assert other[0].quoted_form is None
 
 
 def test_recipient_labels_need_a_colon_and_ordinary_luu_y_does_not():
@@ -233,6 +241,16 @@ def test_can_cu_line_needs_a_terminal_mark_without_adopting_the_misprint():
     assert len(hits) == 1
     assert hits[0].quoted_form is None
     assert "chẩm" not in hits[0].message
+
+
+def test_motto_keeps_spaces_around_the_hyphen():
+    assert _warnings("Độc lập - Tự do - Hạnh phúc") == []
+    tight = _warnings("Độc lập-Tự do-Hạnh phúc", "punct.motto-hyphen")
+    assert len(tight) == 1
+    assert tight[0].quoted_form == "Độc lập - Tự do - Hạnh phúc"
+    lower = _warnings("độc lập - tự do - hạnh phúc", "punct.motto-hyphen")
+    assert len(lower) == 1
+    assert lower[0].quoted_form == "Độc lập - Tự do - Hạnh phúc"
 
 
 def test_body_spacing_is_not_a_warning():

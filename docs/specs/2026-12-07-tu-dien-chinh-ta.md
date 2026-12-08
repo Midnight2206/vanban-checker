@@ -122,7 +122,8 @@ Chưa chốt:
 Đã chốt, đúng chỗ Phụ lục I nói, không kéo sang cả phần lời:
 
 - Sau địa danh trên dòng ban hành có dấu phẩy. Hai mẫu ở trên.
-- Số và ký hiệu: gạch chéo giữa số và ký hiệu, gạch nối giữa các nhóm viết tắt, không cách chữ. Mẫu trích: "Số: 15/QĐ-BNV". Câu "không cách chữ" không nói về dấu hai chấm sau từ "Số".
+- Số và ký hiệu: dấu hai chấm sau từ "Số"; số nhỏ hơn 10 có số 0 phía trước; gạch chéo giữa số và ký hiệu, gạch nối giữa các nhóm viết tắt, không cách chữ. Mẫu trích: "Số: 15/QĐ-BNV", "Số: 05/BNV-VP", "Số: 12/UBND-VX". Câu "không cách chữ" không nói về dấu hai chấm sau từ "Số".
+- Tiêu ngữ: chữ cái đầu mỗi cụm từ viết hoa, giữa các cụm từ có gạch nối và có cách chữ. Mẫu trích: "Độc lập - Tự do - Hạnh phúc". Quy tắc này không kéo sang khoảng trắng của phần lời.
 - Nơi nhận: dấu hai chấm sau "Kính gửi" và sau "Nơi nhận"; gạch đầu dòng; dấu chấm phẩy cuối dòng liệt kê; dấu chấm ở dòng cuối. Mẫu trích gồm "Kính gửi: Bộ Nội vụ", "- Bộ Nội vụ;" và "- Lưu: VT, TCCB."
 - Căn cứ: mỗi căn cứ một dòng, cuối dòng là dấu chấm phẩy, dòng cuối là dấu chấm. Ký hiệu `(;)` và `(.)` trong Công báo. Chữ "chẩm" không được nhận.
 

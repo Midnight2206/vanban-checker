@@ -41,7 +41,11 @@ MESSAGES = {
     "place.foreign": "Địa danh nước ngoài viết theo ví dụ của nghị định.",
     "cap.sentence-end": "Viết hoa chữ cái đầu câu hoàn chỉnh sau dấu chấm, dấu hỏi hoặc dấu than.",
     "punct.dateline": "Dòng ban hành viết hoa chữ cái đầu địa danh và có dấu phẩy sau địa danh.",
-    "punct.symbol-tight": "Sau Số có dấu hai chấm; gạch chéo và gạch nối trong ký hiệu không cách chữ.",
+    "punct.symbol-tight": (
+        "Sau Số có dấu hai chấm; số nhỏ hơn 10 có số 0 phía trước; "
+        "gạch chéo và gạch nối trong ký hiệu không cách chữ."
+    ),
+    "punct.motto-hyphen": "Tiêu ngữ viết hoa chữ cái đầu mỗi cụm từ, gạch nối có cách chữ.",
     "punct.recipient": "Kính gửi, Nơi nhận và Lưu có dấu hai chấm.",
     "punct.can-cu": "Dòng căn cứ kết thúc bằng dấu chấm phẩy hoặc dấu chấm.",
 }
@@ -58,6 +62,9 @@ _NO_COMMA = re.compile(
 )
 _SENTENCE = re.compile(r"[.?!]([ \t]+)([^\W\d_])")
 _LUU = re.compile(r"^(-+\s*)?Lưu(?!\s*ý\b)(?!\s*:)")
+_MOTTO = re.compile(
+    r"(?<!\w)[Đđ]ộc\s+lập\s*-\s*[Tt]ự\s+do\s*-\s*[Hh]ạnh\s+phúc(?!\w)"
+)
 
 
 class SpellingHit(BaseModel):
@@ -125,6 +132,9 @@ def check_paragraphs(paragraphs: list[str]) -> SpellingReport:
         _symbol_hits(text, index, symbol_samples, warnings)
         _recipient_hits(text, index, recipient_samples, warnings)
         _can_cu_hits(text, index, warnings)
+        motto = by_id.get("punct.motto-hyphen")
+        if motto is not None and motto["certainty"] == "established":
+            _motto_hits(text, index, _examples(motto), warnings)
     warnings.sort(key=_order)
     manual_checks.sort(key=_order)
     return SpellingReport(warnings=warnings, manual_checks=manual_checks)
@@ -329,9 +339,12 @@ def _symbol_hits(text: str, index: int, samples: list[str], sink: list[SpellingH
     for match in _SYMBOL.finditer(text):
         body = match.group("body")
         tight = re.sub(r"\s+", "", body)
+        number = re.match(r"\d+", tight)
+        missing_zero = number is not None and len(number.group()) == 1
         missing_colon = ":" not in match.group("gap")
-        if not missing_colon and body == tight:
+        if not missing_colon and body == tight and not missing_zero:
             continue
+        padded = re.sub(r"^\d+", lambda item: item.group().zfill(2), tight, count=1)
         sink.append(
             _hit(
                 "punct.symbol-tight",
@@ -339,7 +352,7 @@ def _symbol_hits(text: str, index: int, samples: list[str], sink: list[SpellingH
                 text=text,
                 start=match.start(),
                 end=match.end(),
-                quoted_form=bodies.get(tight),
+                quoted_form=bodies.get(tight) or bodies.get(padded),
             )
         )
 
@@ -379,6 +392,24 @@ def _recipient_hits(text: str, index: int, samples: list[str], sink: list[Spelli
                 start=start,
                 end=end,
                 quoted_form=quoted,
+            )
+        )
+
+
+def _motto_hits(text: str, index: int, samples: list[str], sink: list[SpellingHit]) -> None:
+    form = samples[0] if samples else None
+    for match in _MOTTO.finditer(text):
+        excerpt = text[match.start() : match.end()]
+        if form is not None and excerpt == form:
+            continue
+        sink.append(
+            _hit(
+                "punct.motto-hyphen",
+                paragraph_index=index,
+                text=text,
+                start=match.start(),
+                end=match.end(),
+                quoted_form=form,
             )
         )
 

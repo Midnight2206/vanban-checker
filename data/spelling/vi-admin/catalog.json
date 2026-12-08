@@ -350,16 +350,22 @@
       "certainty": "established",
       "disposition": "reference",
       "applies_when": "Số và ký hiệu văn bản hành chính theo Phụ lục I Nghị định 30/2020/NĐ-CP.",
-      "statement": "Sau từ Số có dấu hai chấm. Giữa số và ký hiệu là dấu gạch chéo. Giữa các nhóm chữ viết tắt trong ký hiệu là dấu gạch nối. Gạch chéo và gạch nối không cách chữ.",
+      "statement": "Sau từ Số có dấu hai chấm. Số nhỏ hơn 10 ghi thêm số 0 phía trước. Giữa số và ký hiệu là dấu gạch chéo. Giữa các nhóm chữ viết tắt trong ký hiệu là dấu gạch nối. Gạch chéo và gạch nối không cách chữ.",
       "source_ids": ["nd30-2020"],
       "source_locator": "Phụ lục I, Phần I, Mục II, điểm 3.c; bảng minh họa ô số 3",
-      "source_quote": "sau từ “Số” có dấu hai chấm (:); ... Giữa số và ký hiệu văn bản có dấu gạch chéo (/), giữa các nhóm chữ viết tắt trong ký hiệu văn bản có dấu gạch nối (-), không cách chữ.",
+      "source_quote": "sau từ “Số” có dấu hai chấm (:); với những số nhỏ hơn 10 phải ghi thêm số 0 phía trước. Giữa số và ký hiệu văn bản có dấu gạch chéo (/), giữa các nhóm chữ viết tắt trong ký hiệu văn bản có dấu gạch nối (-), không cách chữ.",
       "examples": [
         {
           "role": "quoted",
           "text": "Số: 15/QĐ-BNV",
-          "note": "Một trong ba mẫu ở ô số 3. Hai mẫu kia là Số: 05/BNV-VP và Số: 12/UBND-VX. 'Không cách chữ' nói về gạch chéo và gạch nối, không nói về dấu hai chấm sau từ Số."
-        }
+          "note": "Mẫu ô số 3. 'Không cách chữ' nói về gạch chéo và gạch nối, không nói về dấu hai chấm sau từ Số."
+        },
+        {
+          "role": "quoted",
+          "text": "Số: 05/BNV-VP",
+          "note": "Mẫu ô số 3. Số nhỏ hơn 10 có số 0 phía trước."
+        },
+        { "role": "quoted", "text": "Số: 12/UBND-VX" }
       ]
     },
     {
@@ -381,13 +387,38 @@
         {
           "role": "quoted",
           "text": "- Bộ Nội vụ;",
-          "note": "Một dòng trong mẫu gửi nhiều nơi. Mẫu còn có '- Bộ Kế hoạch và Đầu tư;' và dòng cuối '- Bộ Tài chính.'"
+          "note": "Dòng trong mẫu gửi nhiều nơi."
+        },
+        { "role": "quoted", "text": "- Bộ Kế hoạch và Đầu tư;" },
+        {
+          "role": "quoted",
+          "text": "- Bộ Tài chính.",
+          "note": "Dòng cuối của mẫu Kính gửi gửi nhiều nơi."
         },
         {
           "role": "quoted",
           "text": "- Lưu: VT, TCCB.",
-          "note": "Mẫu ô nơi nhận. Mẫu công văn cùng bảng ghi '- Lưu: VT, NVĐP.' Nghị định không quy định khoảng trắng quanh các dấu này bằng một câu riêng."
+          "note": "Mẫu ô nơi nhận. Nghị định không quy định khoảng trắng quanh các dấu này bằng một câu riêng."
+        },
+        {
+          "role": "quoted",
+          "text": "- Lưu: VT, NVĐP.",
+          "note": "Mẫu công văn cùng bảng minh họa."
         }
+      ]
+    },
+    {
+      "id": "punct.motto-hyphen",
+      "group": "punctuation-placement",
+      "certainty": "established",
+      "disposition": "reference",
+      "applies_when": "Tiêu ngữ trên văn bản hành chính theo Phụ lục I Nghị định 30/2020/NĐ-CP.",
+      "statement": "Tiêu ngữ viết hoa chữ cái đầu mỗi cụm từ. Giữa các cụm từ có gạch nối và có cách chữ. Mẫu in là Độc lập - Tự do - Hạnh phúc.",
+      "source_ids": ["nd30-2020"],
+      "source_locator": "Phụ lục I, Phần I, Mục II, điểm 1.b",
+      "source_quote": "Tiêu ngữ “Độc lập - Tự do - Hạnh phúc”: chữ cái đầu của các cụm từ được viết hoa, giữa các cụm từ có gạch nối (-), có cách chữ.",
+      "examples": [
+        { "role": "quoted", "text": "Độc lập - Tự do - Hạnh phúc" }
       ]
     },
     {
@@ -416,7 +447,7 @@
       "source_locator": "Điều 9; Phụ lục I; Phụ lục II Mục I và Mục III của Nghị định 30. Quyết định 240/QĐ: Điều 1; Quy định kèm theo, mục tên riêng tiếng Việt",
       "open_questions": [
         "Các hướng dẫn soạn thảo phổ biến thường nói không có khoảng trắng trước dấu và có một khoảng trắng sau dấu. Đó không phải câu của hai văn bản đã đọc. Không đưa thành quy tắc của bộ mẫu.",
-        "Những chỗ nghị định đã nói 'không cách chữ' hoặc in sẵn một mẫu thì nằm ở mục riêng (số ký hiệu, dòng ban hành, nơi nhận), không kéo sang mọi dấu trong câu."
+        "Những chỗ nghị định đã nói 'không cách chữ', 'có cách chữ' hoặc in sẵn một mẫu thì nằm ở mục riêng (số ký hiệu, tiêu ngữ, dòng ban hành, nơi nhận), không kéo sang mọi dấu trong phần lời."
       ]
     }
   ]
