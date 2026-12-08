@@ -8,12 +8,12 @@ Chủ dự án: Khánh Trần.
 ## Dự án
 - `backend/` — Python, FastAPI, Pydantic, python-docx. Mã nguồn trong `backend/app/`:
   `engine/` (analyzer, fixer, models), `standards/` (nd30_2020, bqp, base). Test: `backend/tests/` (pytest).
-- `frontend/` — Next.js 15, React 19, TypeScript, Tailwind. Chạy ở cổng 3000. Backend cho phép CORS từ localhost:3000.
+- `frontend/` — Next.js 15, React 19, TypeScript, Tailwind. Process Next lắng nghe cổng 3000. Backend cho phép CORS từ origin giao diện (mặc định Compose là localhost:4100; `next dev` vẫn là localhost:3000).
 - Chạy test backend: `cd backend && python3 -m pytest -q` (cài `pip install -r requirements.txt` trong venv trước).
 - Kiểm tra kiểu frontend: `cd frontend && npx tsc --noEmit` (TypeScript đã nằm trong devDependencies; `tsconfig.json` đặt `noEmit`).
 - Build frontend: `cd frontend && npm run build`.
 - Frontend không có script `lint` và không có ESLint. Không thêm linter trừ khi một task nêu lý do và ghim version.
-- Chạy cả dự án: từ thư mục gốc, `docker compose up --build`. Mặc định frontend ở http://localhost:3000, API ở http://localhost:8000. Nếu hai cổng đó đã bị chiếm, đặt `FRONTEND_PORT`, `BACKEND_PORT` và `NEXT_PUBLIC_API_BASE` trong `.env` (xem `.env.example`), rồi build lại. `NEXT_PUBLIC_API_BASE` được gắn lúc build image frontend. Backend đọc `CORS_ORIGINS` khi khởi động; Compose gắn origin theo `FRONTEND_PORT`.
+- Chạy cả dự án: từ thư mục gốc, `docker compose up --build`. Giao diện ở http://localhost:4100 (proxy `edge`), API ở http://localhost:4101. Collabora không mở cổng 9980; trình duyệt tải `/browser`, `/hosting`, `/cool` qua cổng 4100. Không xuất 3000, 8000, 8080, 9980 trên host. Đổi cổng trong dải 4100–4109 bằng `FRONTEND_PORT`, `BACKEND_PORT`, `NEXT_PUBLIC_API_BASE`, `EDITOR_PUBLIC_ORIGIN` và `COLLABORA_SERVER_NAME` trong `.env` (xem `.env.example`), rồi build lại. `NEXT_PUBLIC_API_BASE` được gắn lúc build image frontend. Backend đọc `CORS_ORIGINS` khi khởi động; Compose gắn origin theo `FRONTEND_PORT`.
 
 ## Kiến trúc đã duyệt
 Quyết định đầy đủ: `docs/decisions/0001-approved-technology-stack.md`. Rule luôn áp dụng: `.cursor/rules/approved-architecture.mdc`.

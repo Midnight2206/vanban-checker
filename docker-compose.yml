@@ -1,3 +1,7 @@
+# Host ports stay in 4100–4109. Do not publish 3000, 8000, 8080, or 9980:
+# those belong to quanluong-app on the Mac. Collabora is reached only through
+# the edge proxy (/browser, /hosting, /cool) on the UI port.
+
 services:
   backend:
     build:
@@ -11,9 +15,13 @@ services:
             - __pycache__/
             - .pytest_cache/
     environment:
-      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-3000},http://127.0.0.1:${FRONTEND_PORT:-3000}
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-4100},http://127.0.0.1:${FRONTEND_PORT:-4100}
+      COLLABORA_URL: http://collabora:9980
+      WOPI_SRC_BASE: http://backend:8000
+      WOPI_SECRET: ${WOPI_SECRET:-local-dev-only}
+      EDITOR_PUBLIC_ORIGIN: ${EDITOR_PUBLIC_ORIGIN:-http://localhost:4100}
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "${BACKEND_PORT:-4101}:8000"
     healthcheck:
       test:
         - CMD
@@ -29,7 +37,7 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://localhost:8000}
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://localhost:4101}
     develop:
       watch:
         - action: rebuild
@@ -37,8 +45,49 @@ services:
           ignore:
             - node_modules/
             - .next/
-    ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+    expose:
+      - "3000"
     depends_on:
       backend:
         condition: service_healthy
+
+  edge:
+    image: nginx:1.27.5-alpine
+    ports:
+      - "${FRONTEND_PORT:-4100}:80"
+    volumes:
+      - ./docker/edge/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+      - collabora
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  collabora:
+    image: collabora/code:26.04.6.2.1
+    cap_add:
+      - MKNOD
+    security_opt:
+      - seccomp:unconfined
+    mem_limit: 2g
+    memswap_limit: 2g
+    shm_size: 512mb
+    environment:
+      aliasgroup1: ${COLLABORA_ALIASGROUP:-http://backend:8000}
+      dictionaries: vi_VN
+      username: ${COLLABORA_USERNAME:-admin}
+      password: ${COLLABORA_PASSWORD:-local-dev-only}
+      DONT_GEN_SSL_CERT: "1"
+      extra_params: >-
+        --o:ssl.enable=false
+        --o:ssl.termination=true
+        --o:net.proto=http
+        --o:logging.level=warning
+        --o:server_name=${COLLABORA_SERVER_NAME:-localhost:4100}
+        --o:net.frame_ancestors=${EDITOR_PUBLIC_ORIGIN:-http://localhost:4100}
+    expose:
+      - "9980"
