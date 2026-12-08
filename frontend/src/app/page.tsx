@@ -399,10 +399,10 @@ export default function HomePage() {
       </a>
       <AppSidebar />
       <main id="noi-dung" className="app-main">
+        <h1 className="sr-only">Rà soát thể thức</h1>
         <p className="sr-only" aria-live="polite">
           {liveStatus}
         </p>
-        <h1 className="work-title">Rà soát thể thức</h1>
         {errorMsg ? (
           <div role="alert" className="mb-3 flex items-start gap-2 rounded-md border border-danger bg-danger-soft px-3 py-2 text-sm text-danger">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
