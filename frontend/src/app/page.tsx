@@ -9,7 +9,15 @@ import { ViewerPanel } from "@/components/viewer-panel";
 import { PasteDialog, ProgressDialog } from "@/components/work-dialogs";
 import { type AnalysisResult, type IssueItem, type StandardItem } from "@/lib/analysis";
 import { docxFromPlainText, DOCX_MIME } from "@/lib/plain-docx";
+import { asDocx } from "@/lib/office-file";
 import { readDocxPreview, type DocPreview } from "@/lib/read-docx";
+
+type EditorSession = {
+  fileId: string;
+  accessToken: string;
+  iframePath: string;
+  fileName: string;
+};
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 const countFormat = new Intl.NumberFormat("vi-VN");
@@ -63,6 +71,9 @@ export default function HomePage() {
   const [mode, setMode] = useState<CompareMode>("original");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [editor, setEditor] = useState<EditorSession | null>(null);
+  const [editorBusy, setEditorBusy] = useState(false);
+  const [editorError, setEditorError] = useState("");
   const viewToken = useRef(0);
   const standardRef = useRef(standardId);
   const docPaneRef = useRef<HTMLDivElement>(null);
@@ -141,12 +152,20 @@ export default function HomePage() {
   const analyzeRef = useRef(runAnalyze);
   analyzeRef.current = runAnalyze;
 
-  function acceptFile(picked: File | null) {
+  async function acceptFile(picked: File | null) {
     if (!picked) return;
-    setFile(picked);
-    setPanel("doc");
-    setMode("original");
-    void analyzeRef.current(picked, standardRef.current);
+    setEditor(null);
+    setEditorError("");
+    setErrorMsg("");
+    try {
+      const ready = await asDocx(picked, API_BASE);
+      setFile(ready);
+      setPanel("doc");
+      setMode("original");
+      void analyzeRef.current(ready, standardRef.current);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Không mở được tệp.");
+    }
   }
 
   const acceptRef = useRef(acceptFile);
@@ -251,6 +270,9 @@ export default function HomePage() {
     setAnalyzing(false);
     setViewing(false);
     setSelectedRules(new Set());
+    setEditor(null);
+    setEditorError("");
+    setEditorBusy(false);
   }
 
   async function loadSample(href: string, name: string) {
@@ -333,6 +355,65 @@ export default function HomePage() {
     } finally {
       if (token === viewToken.current) setViewing(false);
     }
+  }
+
+  async function openEditor() {
+    if (!file) return;
+    setEditorBusy(true);
+    setEditorError("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${API_BASE}/api/editor/session`, { method: "POST", body: form });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const detail = data && typeof data.detail === "string" ? data.detail : "Không mở được soạn thảo.";
+        throw new Error(detail);
+      }
+      setEditor({
+        fileId: data.file_id,
+        accessToken: data.access_token,
+        iframePath: data.iframe_path,
+        fileName: typeof data.file_name === "string" ? data.file_name : file.name,
+      });
+      setPanel("doc");
+    } catch (err) {
+      setEditorError(err instanceof Error ? err.message : "Không mở được soạn thảo.");
+    } finally {
+      setEditorBusy(false);
+    }
+  }
+
+  async function fetchEdited(): Promise<File | null> {
+    if (!editor) return null;
+    const res = await fetch(`${API_BASE}/api/editor/files/${editor.fileId}`, {
+      headers: { Authorization: `Bearer ${editor.accessToken}` },
+    });
+    if (!res.ok) {
+      setEditorError("Không tải được bản sửa.");
+      return null;
+    }
+    const buffer = await res.arrayBuffer();
+    const name = editor.fileName.toLowerCase().endsWith(".docx") ? editor.fileName : "vanban.docx";
+    return new File([buffer], name, { type: DOCX_MIME });
+  }
+
+  async function downloadEdited() {
+    const edited = await fetchEdited();
+    if (!edited) return;
+    const url = URL.createObjectURL(edited);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = edited.name;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function reanalyzeEdited() {
+    const edited = await fetchEdited();
+    if (!edited) return;
+    setFile(edited);
+    await analyzeRef.current(edited, standardRef.current);
   }
 
   function downloadFixed() {
@@ -461,6 +542,19 @@ export default function HomePage() {
             canDownload={fixedBlob != null}
             downloading={false}
             onDownload={downloadFixed}
+            canEdit={Boolean(file) && !analyzing && !viewing}
+            editorOpen={editor != null}
+            editorSrc={editor?.iframePath ?? null}
+            editorBusy={editorBusy}
+            editorError={editorError}
+            onOpenEditor={() => void openEditor()}
+            onCloseEditor={() => {
+              setEditor(null);
+              setEditorError("");
+            }}
+            onDownloadEdited={() => void downloadEdited()}
+            onReanalyze={() => void reanalyzeEdited()}
+            onEditorFail={setEditorError}
             previewReady={previewState === "ready"}
             previewReading={previewState === "reading"}
             previewError={previewState === "error"}

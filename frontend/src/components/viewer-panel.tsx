@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, Info } from "lucide-react";
+import { Download, Info, Pencil, X } from "lucide-react";
+import { CollaboraEditor } from "@/components/collabora-editor";
 import { DocumentCompare, type CompareMode, type CompareSheet } from "@/components/document-compare";
 import { IssuePanel } from "@/components/issue-panel";
 import type { AnalysisResult } from "@/lib/analysis";
@@ -17,6 +18,16 @@ export function ViewerPanel({
   canDownload,
   downloading,
   onDownload,
+  canEdit,
+  editorOpen,
+  editorSrc,
+  editorBusy,
+  editorError,
+  onOpenEditor,
+  onCloseEditor,
+  onDownloadEdited,
+  onReanalyze,
+  onEditorFail,
   previewReady,
   previewReading,
   previewError,
@@ -42,6 +53,16 @@ export function ViewerPanel({
   canDownload: boolean;
   downloading: boolean;
   onDownload: () => void;
+  canEdit: boolean;
+  editorOpen: boolean;
+  editorSrc: string | null;
+  editorBusy: boolean;
+  editorError: string;
+  onOpenEditor: () => void;
+  onCloseEditor: () => void;
+  onDownloadEdited: () => void;
+  onReanalyze: () => void;
+  onEditorFail: (message: string) => void;
   previewReady: boolean;
   previewReading: boolean;
   previewError: boolean;
@@ -116,20 +137,45 @@ export function ViewerPanel({
             <Download className="h-4 w-4" aria-hidden />
             Tải về
           </button>
+          {editorOpen ? (
+            <>
+              <button type="button" className="btn-ink" onClick={onDownloadEdited}>
+                <Download className="h-4 w-4" aria-hidden />
+                Tải bản sửa
+              </button>
+              <button type="button" className="btn-ink" onClick={onCloseEditor}>
+                <X className="h-4 w-4" aria-hidden />
+                Đóng sửa
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-ink" disabled={!canEdit || editorBusy} onClick={onOpenEditor}>
+              <Pencil className="h-4 w-4" aria-hidden />
+              {editorBusy ? "Đang mở…" : "Sửa chữ"}
+            </button>
+          )}
         </div>
         <p className="review-note">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
           <span>Đọc lại và kiểm duyệt trước khi ký, ban hành.</span>
         </p>
+        {editorError ? (
+          <p role="alert" className="px-4 py-2 text-sm text-danger">
+            {editorError}
+          </p>
+        ) : null}
         <div ref={docRef} className="desk">
-          {previewReading ? <p className="desk-empty">Đang đọc…</p> : null}
-          {previewError ? (
+          {editorOpen && editorSrc ? (
+            <CollaboraEditor src={editorSrc} onReanalyze={onReanalyze} onClose={onCloseEditor} onFail={onEditorFail} />
+          ) : null}
+          {!editorOpen && previewReading ? <p className="desk-empty">Đang đọc…</p> : null}
+          {!editorOpen && previewError ? (
             <p role="alert" className="px-4 text-sm text-danger">
               Không đọc được nội dung tệp.
             </p>
           ) : null}
-          {!fileName && !previewReading ? <p className="desk-empty">Chưa có văn bản</p> : null}
-          {previewReady && original ? (
+          {!editorOpen && !fileName && !previewReading ? <p className="desk-empty">Chưa có văn bản</p> : null}
+          {!editorOpen && previewReady && original ? (
             <DocumentCompare
               mode={mode}
               original={original}
