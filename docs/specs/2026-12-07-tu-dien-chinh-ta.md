@@ -152,7 +152,7 @@ Catalog có trần: tối đa 40 mục, mỗi mục tối đa 12 ví dụ, mỗi
 
 Mục `certainty` là `established` được phép cảnh báo. Mục `uncertain` không thành lỗi; nếu có một chỗ chạm câu chưa chốt thì câu trả về chỉ là `cần kiểm tra thủ công`. `disposition` vẫn là `reference`: chưa được sửa chữ. Quyết định 240/QĐ không áp vào văn bản hành chính khi khác Phụ lục II. `Pháp` và `Anh` là ví dụ một âm tiết trong nghị định; module không soi hai chữ đó trong câu thường vì chúng cũng là từ thông dụng.
 
-Ba chỗ nguồn không chốt, module không chọn dạng: `thành phố Hà Nội` hay `Thành phố Hà Nội`; `sông Hồng` và `đèo Hải Vân`; viết hoa chữ cái đầu sau dấu hai chấm.
+Năm chỗ Công báo không nói đã được Khánh Trần chốt ngày 08/12/2026. Đó là quyết định của chủ dự án, không phải câu Công báo: `thành phố Hà Nội`; `sông Hồng` và `đèo Hải Vân`; viết hoa chữ cái đầu sau dấu hai chấm; xuống dòng là đoạn mới; viết thường chữ cái sau dấu phẩy và dấu chấm phẩy. Khoảng trắng quanh dấu câu trong phần lời vẫn chưa chốt.
 
 File gợi ý `spelling_words.py` trong spec thể thức vẫn là chỗ có thể chứa cặp từ sau này, nếu có nguồn cho từng cặp. Nó không thay catalog cho ba nhóm quy tắc này.
 

@@ -135,7 +135,7 @@ def test_entry_ids_are_unique():
 def test_every_entry_cites_nd30_or_qd240():
     catalog = _load(CATALOG_PATH)
     known = {source["id"] for source in catalog["sources"]}
-    assert known == {"nd30-2020", "qd240-1984"}
+    assert known == {"nd30-2020", "qd240-1984", "owner-2026-12-08"}
     for entry in catalog["entries"]:
         assert set(entry["source_ids"]) <= known
         locator = entry["source_locator"]
@@ -144,6 +144,9 @@ def test_every_entry_cites_nd30_or_qd240():
             assert re.search(r"Mục|điểm|Điều\s+\d+", locator)
         if "qd240-1984" in entry["source_ids"]:
             assert re.search(r"Điều\s+\d+|Quy định kèm theo|điểm\s+[0-9a-zđ.]+", locator, re.I)
+        if "owner-2026-12-08" in entry["source_ids"]:
+            assert "Khánh Trần" in locator
+            assert "Không phải câu Công báo" in entry["statement"]
 
 
 def test_disposition_stays_reference():
@@ -202,35 +205,31 @@ def test_special_forms_are_only_the_two_printed_names():
         assert form in entry["source_quote"]
 
 
-def test_undecided_forms_stay_uncertain_and_have_no_correct_example():
+def test_owner_decisions_are_established_and_not_gazette_sentences():
     catalog = _load(CATALOG_PATH)
     by_id = {entry["id"]: entry for entry in catalog["entries"]}
-    expected = {
-        "place.hanoi-generic-form": "Hà Nội",
-        "place.terrain-unlisted": "Hải Vân",
-        "cap.after-colon": "hai chấm",
+    decided = {
+        "place.hanoi-generic-form": "thành phố Hà Nội",
+        "place.terrain-unlisted": "đèo Hải Vân",
+        "cap.after-colon": "dấu hai chấm",
+        "cap.line-break": "đoạn mới",
+        "cap.unlisted-marks": "dấu phẩy",
     }
-    for entry_id, marker in expected.items():
+    for entry_id, marker in decided.items():
         entry = by_id[entry_id]
-        assert entry["certainty"] == "uncertain"
+        assert entry["certainty"] == "established"
         assert entry["disposition"] == "reference"
-        assert not entry.get("examples")
-        assert entry["open_questions"]
-        blob = " ".join([entry["statement"], *entry["open_questions"]])
-        assert marker in blob
-    listed = {
-        example["text"]
-        for entry in catalog["entries"]
-        if entry["certainty"] == "established"
-        for example in entry.get("examples") or []
-    }
-    assert listed.isdisjoint(UNDECIDED)
-    established_cap = " ".join(
-        entry["statement"]
-        for entry in catalog["entries"]
-        if entry["certainty"] == "established" and entry["group"] == "capitalization-after-punctuation"
-    )
-    assert "sau dấu hai chấm" not in established_cap
+        assert "owner-2026-12-08" in entry["source_ids"]
+        assert "Không phải câu Công báo" in entry["statement"]
+        assert marker in entry["statement"] or marker in entry.get("source_quote", "")
+    hanoi = {example["text"] for example in by_id["place.hanoi-generic-form"]["examples"]}
+    assert hanoi == {"thành phố Hà Nội"}
+    terrain = {example["text"] for example in by_id["place.terrain-unlisted"]["examples"]}
+    assert terrain == {"sông Hồng", "đèo Hải Vân"}
+    assert "Thành phố Hà Nội" not in hanoi
+    spacing = by_id["punct.body-spacing"]
+    assert spacing["certainty"] == "uncertain"
+    assert "owner-2026-12-08" not in spacing["source_ids"]
 
 
 def test_dateline_and_symbol_statements_follow_their_quotes():

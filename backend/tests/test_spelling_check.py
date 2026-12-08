@@ -63,6 +63,9 @@ def _assert_located(text: str, hit) -> None:
         ("bắc Kinh", "place.foreign", "Bắc Kinh"),
         ("mát-xcơ-va", "place.foreign", "Mát-xcơ-va"),
         ("men-bơn", "place.foreign", "Men-bơn"),
+        ("Thành phố Hà Nội", "place.hanoi-generic-form", "thành phố Hà Nội"),
+        ("Sông Hồng", "place.terrain-unlisted", "sông Hồng"),
+        ("Đèo Hải Vân", "place.terrain-unlisted", "đèo Hải Vân"),
     ],
 )
 def test_wrong_case_warns_with_the_quoted_form(text, entry_id, quoted):
@@ -94,6 +97,9 @@ def test_wrong_case_warns_with_the_quoted_form(text, entry_id, quoted):
         "chợ Bến Thành",
         "sông Vàm Cỏ",
         "vịnh Hạ Long",
+        "thành phố Hà Nội",
+        "sông Hồng",
+        "đèo Hải Vân",
         "Tây Bắc",
         "Đông Bắc",
         "Bắc Bộ",
@@ -102,10 +108,10 @@ def test_wrong_case_warns_with_the_quoted_form(text, entry_id, quoted):
         "Mát-xcơ-va",
         "Men-bơn",
         "Hà Nội",
-        "bình trị thiên",
-        "anh em làm việc theo pháp luật",
-        "được Cấu tạo bằng từ chỉ phương hướng",
-        "được cấu tạo bằng từ chỉ phương hướng",
+        "Xem bình trị thiên",
+        "Xem anh em làm việc theo pháp luật",
+        "Xem được Cấu tạo bằng từ chỉ phương hướng",
+        "Xem được cấu tạo bằng từ chỉ phương hướng",
     ],
 )
 def test_quoted_forms_and_out_of_scope_text_do_not_warn(text):
@@ -113,50 +119,29 @@ def test_quoted_forms_and_out_of_scope_text_do_not_warn(text):
     assert _manual(text) == []
 
 
-@pytest.mark.parametrize(
-    ("text", "entry_id"),
-    [
-        ("thành phố Hà Nội", "place.hanoi-generic-form"),
-        ("Thành phố Hà Nội", "place.hanoi-generic-form"),
-        ("sông Hồng", "place.terrain-unlisted"),
-        ("Sông Hồng", "place.terrain-unlisted"),
-        ("đèo Hải Vân", "place.terrain-unlisted"),
-        ("Đèo Hải Vân", "place.terrain-unlisted"),
-    ],
-)
-def test_undecided_phrases_only_ask_for_a_manual_check(text, entry_id):
-    assert _warnings(text) == []
-    hits = _manual(text, entry_id)
-    assert len(hits) == 1
-    hit = hits[0]
-    _assert_located(text, hit)
-    assert hit.certainty == "uncertain"
-    assert hit.message == MANUAL
-    assert hit.quoted_form is None
+def test_thu_do_ha_noi_is_not_rewritten_to_the_owner_form():
+    assert _warnings("Thủ đô Hà Nội") == []
+    assert _warnings("Thành phố Hồ Chí Minh") == []
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "xong. Hôm nay",
-        "xong? Hôm nay",
-        "xong! Hôm nay",
-        "xong: hôm nay",
-        "xong: Hôm nay",
-        "xong; hôm nay",
-        "xong, hôm nay",
-        "Kính gửi: bộ Nội vụ",
+        "Xong. Hôm nay",
+        "Xong? Hôm nay",
+        "Xong! Hôm nay",
+        "Xong: Hôm nay",
         "TP. hà nội",
     ],
 )
 def test_marks_the_decree_does_not_list_are_not_sentence_warnings(text):
     assert _warnings(text, "cap.sentence-end") == []
     assert _warnings(text, "cap.after-colon") == []
-    assert _manual(text, "cap.after-colon") == []
+    assert _warnings(text, "cap.unlisted-marks") == []
 
 
 def test_lowercase_after_sentence_stop_warns_without_a_rewritten_sentence():
-    text = "xong. hôm nay"
+    text = "Xong. hôm nay"
     hits = _warnings(text, "cap.sentence-end")
     assert len(hits) == 1
     hit = hits[0]
@@ -166,16 +151,41 @@ def test_lowercase_after_sentence_stop_warns_without_a_rewritten_sentence():
     assert "Hôm" not in hit.message
 
 
-@pytest.mark.parametrize("text", ["xong? hôm nay", "xong! hôm nay"])
+@pytest.mark.parametrize("text", ["Xong? hôm nay", "Xong! hôm nay"])
 def test_question_and_exclamation_use_the_same_sentence_rule(text):
     hits = _warnings(text, "cap.sentence-end")
     assert len(hits) == 1
     assert hits[0].excerpt == "h"
 
 
-def test_a_new_paragraph_is_not_treated_as_a_decided_line_break_rule():
-    assert _warnings("hôm nay họp") == []
-    assert _manual("hôm nay họp", "cap.line-break") == []
+def test_a_new_paragraph_capitalizes_its_first_letter():
+    hits = _warnings("hôm nay họp", "cap.line-break")
+    assert len(hits) == 1
+    assert hits[0].excerpt == "h"
+    assert "Không phải câu Công báo" in hits[0].message or "chủ dự án" in hits[0].message
+    assert _warnings("Hôm nay họp", "cap.line-break") == []
+    assert _warnings("thành phố Thái Nguyên", "cap.line-break") == []
+
+
+def test_owner_punctuation_rules_do_not_touch_body_spacing():
+    colon = _warnings("Xong: hôm nay", "cap.after-colon")
+    assert len(colon) == 1
+    assert colon[0].excerpt == "h"
+    assert "chủ dự án" in colon[0].message
+    assert _warnings("Xong: Hôm nay", "cap.after-colon") == []
+    label = _warnings("Kính gửi: bộ Nội vụ", "cap.after-colon")
+    assert len(label) == 1
+    assert label[0].excerpt == "b"
+    comma = _warnings("Xong, Hôm nay", "cap.unlisted-marks")
+    assert len(comma) == 1
+    assert comma[0].excerpt == "H"
+    semicolon = _warnings("Xong; Hôm nay", "cap.unlisted-marks")
+    assert len(semicolon) == 1
+    assert _warnings("Xong, hôm nay", "cap.unlisted-marks") == []
+    assert _warnings("Xong; hôm nay", "cap.unlisted-marks") == []
+    assert _warnings("Xong, Hà Nội", "cap.unlisted-marks") == []
+    assert _warnings("chữ,chữ", "punct.body-spacing") == []
+    assert _manual("chữ , chữ", "punct.body-spacing") == []
 
 
 def test_dateline_samples_and_their_violations():
@@ -254,9 +264,9 @@ def test_motto_keeps_spaces_around_the_hyphen():
 
 
 def test_body_spacing_is_not_a_warning():
-    assert _warnings("chữ,chữ") == []
-    assert _warnings("chữ , chữ") == []
-    assert _manual("chữ , chữ", "punct.body-spacing") == []
+    assert _warnings("Xong chữ,chữ") == []
+    assert _warnings("Xong chữ , chữ") == []
+    assert _manual("Xong chữ , chữ", "punct.body-spacing") == []
 
 
 def test_locations_use_paragraph_numbers_and_do_not_rewrite_the_list():

@@ -19,15 +19,20 @@ PHRASE_ENTRY_IDS = frozenset(
         "place.admin-unit.generic-capitalized",
         "place.special-cases",
         "place.terrain",
+        "place.terrain-unlisted",
+        "place.hanoi-generic-form",
         "place.region",
         "place.foreign",
     }
 )
-UNCERTAIN_REQUIRED = (
+OWNER_DECIDED = (
     "place.hanoi-generic-form",
     "place.terrain-unlisted",
     "cap.after-colon",
+    "cap.line-break",
+    "cap.unlisted-marks",
 )
+UNCERTAIN_REQUIRED = ("punct.body-spacing",)
 MESSAGES = {
     "place.admin-unit.generic-lowercase": (
         "Danh từ chung của đơn vị hành chính viết thường; tên riêng viết hoa từng âm tiết."
@@ -40,6 +45,11 @@ MESSAGES = {
     "place.region": "Tên vùng miền viết hoa chữ cái đầu mỗi âm tiết.",
     "place.foreign": "Địa danh nước ngoài viết theo ví dụ của nghị định.",
     "cap.sentence-end": "Viết hoa chữ cái đầu câu hoàn chỉnh sau dấu chấm, dấu hỏi hoặc dấu than.",
+    "cap.after-colon": "Viết hoa chữ cái đầu sau dấu hai chấm. Quyết định của chủ dự án, không phải câu Công báo.",
+    "cap.line-break": "Xuống dòng là đoạn mới: viết hoa chữ cái đầu đoạn. Quyết định của chủ dự án, không phải câu Công báo.",
+    "cap.unlisted-marks": "Sau dấu phẩy và dấu chấm phẩy, viết thường chữ cái tiếp theo. Quyết định của chủ dự án, không phải câu Công báo.",
+    "place.hanoi-generic-form": "Dạng đã chốt: thành phố Hà Nội. Quyết định của chủ dự án, không phải câu Công báo.",
+    "place.terrain-unlisted": "Danh từ địa hình viết thường: sông Hồng, đèo Hải Vân. Quyết định của chủ dự án, không phải câu Công báo.",
     "punct.dateline": "Dòng ban hành viết hoa chữ cái đầu địa danh và có dấu phẩy sau địa danh.",
     "punct.symbol-tight": (
         "Sau Số có dấu hai chấm; số nhỏ hơn 10 có số 0 phía trước; "
@@ -61,6 +71,8 @@ _NO_COMMA = re.compile(
     r"^(?P<place>.+?)\s+ngày\s+(?P<date>\d{1,2}\s+tháng\s+\d{1,2}\s+năm\s+\d{4})\s*$"
 )
 _SENTENCE = re.compile(r"[.?!]([ \t]+)([^\W\d_])")
+_COLON_LETTER = re.compile(r":([ \t]+)([^\W\d_])")
+_COMMA_LETTER = re.compile(r"[,;]([ \t]+)([^\W\d_])")
 _LUU = re.compile(r"^(-+\s*)?Lưu(?!\s*ý\b)(?!\s*:)")
 _MOTTO = re.compile(
     r"(?<!\w)[Đđ]ộc\s+lập\s*-\s*[Tt]ự\s+do\s*-\s*[Hh]ạnh\s+phúc(?!\w)"
@@ -100,6 +112,12 @@ def load_catalog() -> dict:
         entry = by_id.get(entry_id)
         if entry is None or entry["certainty"] != "uncertain":
             raise ValueError(entry_id)
+    for entry_id in OWNER_DECIDED:
+        entry = by_id.get(entry_id)
+        if entry is None or entry["certainty"] != "established":
+            raise ValueError(entry_id)
+        if "Không phải câu Công báo" not in entry["statement"]:
+            raise ValueError(entry_id)
     return catalog
 
 
@@ -112,11 +130,7 @@ def check_paragraphs(paragraphs: list[str]) -> SpellingReport:
     catalog = load_catalog()
     by_id = {entry["id"]: entry for entry in catalog["entries"]}
     phrases = _phrase_rules(catalog)
-    manual_patterns = (
-        ("place.hanoi-generic-form", _pattern("thành phố Hà Nội")),
-        ("place.terrain-unlisted", _pattern("sông Hồng")),
-        ("place.terrain-unlisted", _pattern("đèo Hải Vân")),
-    )
+    lower_forms, upper_forms = _boundary_forms(catalog)
     dateline_samples = _examples(by_id["punct.dateline"])
     symbol_samples = _examples(by_id["punct.symbol-tight"])
     recipient_samples = _examples(by_id["punct.recipient"])
@@ -125,8 +139,10 @@ def check_paragraphs(paragraphs: list[str]) -> SpellingReport:
     for index, text in enumerate(paragraphs, start=1):
         if not text:
             continue
-        occupied = _manual_hits(text, index, manual_patterns, manual_checks)
-        _phrase_hits(text, index, phrases, occupied, warnings)
+        _line_break_hits(text, index, lower_forms, warnings)
+        _phrase_hits(text, index, phrases, [], warnings)
+        _colon_hits(text, index, warnings)
+        _comma_hits(text, index, upper_forms, warnings)
         _sentence_hits(text, index, warnings)
         _dateline_hits(text, index, dateline_samples, warnings)
         _symbol_hits(text, index, symbol_samples, warnings)
@@ -146,6 +162,104 @@ def _examples(entry: dict) -> list[str]:
 
 def _order(hit: SpellingHit) -> tuple[int, int, str]:
     return (hit.paragraph_index, hit.start, hit.entry_id)
+
+
+def _boundary_forms(catalog: dict) -> tuple[list[str], list[str]]:
+    lower_forms: list[str] = []
+    upper_forms: list[str] = []
+    for entry in catalog["entries"]:
+        if entry["certainty"] != "established":
+            continue
+        texts = _examples(entry)
+        if entry["id"] == "punct.dateline":
+            texts = [text.split(",")[0] for text in texts]
+        elif entry["group"] != "place-name-capitalization":
+            continue
+        for text in texts:
+            if text[:1].islower():
+                lower_forms.append(text)
+            elif text[:1].isupper():
+                upper_forms.append(text)
+    lower_forms.sort(key=len, reverse=True)
+    upper_forms.sort(key=len, reverse=True)
+    return lower_forms, upper_forms
+
+
+def _is_abbreviation(text: str) -> bool:
+    end = 0
+    while end < len(text) and text[end].isalpha():
+        end += 1
+    word = text[:end]
+    return len(word) >= 2 and word.isupper()
+
+
+def _starts_form(text: str, form: str) -> bool:
+    if not text.startswith(form):
+        return False
+    end = len(form)
+    return end == len(text) or not text[end].isalnum()
+
+
+def _line_break_hits(text: str, index: int, lower_forms: list[str], sink: list[SpellingHit]) -> None:
+    stripped = text.lstrip()
+    if not stripped or any(_starts_form(stripped, form) for form in lower_forms):
+        return
+    offset = text.find(stripped)
+    for cursor, char in enumerate(stripped):
+        if not char.isalpha():
+            continue
+        if char.islower():
+            start = offset + cursor
+            sink.append(
+                _hit(
+                    "cap.line-break",
+                    paragraph_index=index,
+                    text=text,
+                    start=start,
+                    end=start + 1,
+                    quoted_form=None,
+                )
+            )
+        return
+
+
+def _colon_hits(text: str, index: int, sink: list[SpellingHit]) -> None:
+    for match in _COLON_LETTER.finditer(text):
+        letter = match.group(2)
+        if not letter.islower():
+            continue
+        sink.append(
+            _hit(
+                "cap.after-colon",
+                paragraph_index=index,
+                text=text,
+                start=match.start(2),
+                end=match.end(2),
+                quoted_form=None,
+            )
+        )
+
+
+def _comma_hits(text: str, index: int, upper_forms: list[str], sink: list[SpellingHit]) -> None:
+    for match in _COMMA_LETTER.finditer(text):
+        letter = match.group(2)
+        if not letter.isupper():
+            continue
+        rest = text[match.start(2) :]
+        if any(_starts_form(rest, form) for form in upper_forms):
+            continue
+        if _is_abbreviation(rest):
+            continue
+        sink.append(
+            _hit(
+                "cap.unlisted-marks",
+                paragraph_index=index,
+                text=text,
+                start=match.start(2),
+                end=match.end(2),
+                quoted_form=None,
+            )
+        )
 
 
 def _pattern(phrase: str) -> re.Pattern[str]:

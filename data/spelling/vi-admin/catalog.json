@@ -28,6 +28,16 @@
       "url": "https://thuvienphapluat.vn/van-ban/Giao-duc/Quyet-dinh-240-QD-nam-1984-chinh-ta-thuat-ngu-tieng-Viet-sach-giao-khoa-bao-van-ban-nganh-giao-duc-216818.aspx",
       "accessed_on": "2026-12-07",
       "scope_note": "Điều 1 giới hạn ở sách giáo khoa, báo và văn bản ngành giáo dục. Đã đọc lời văn trên Thư viện Pháp luật và đối chiếu cùng câu với bản đăng trên luatvietnam.vn cùng ngày. Chưa có PDF Công báo của quyết định này. Không dùng quyết định này để đè Phụ lục II Nghị định 30 khi hai bên khác nhau."
+    },
+    {
+      "id": "owner-2026-12-08",
+      "title": "Quyết định của chủ dự án cho chỗ Công báo không nói",
+      "issuer": "Khánh Trần",
+      "issued_on": "2026-12-08",
+      "locator_read": "Năm chỗ chốt ngày 08/12/2026: thành phố Hà Nội; sông Hồng và đèo Hải Vân; viết hoa sau dấu hai chấm; xuống dòng là đoạn mới; viết thường sau dấu phẩy và dấu chấm phẩy",
+      "url": "https://github.com/Midnight2206/vanban-checker/pull/11",
+      "accessed_on": "2026-12-08",
+      "scope_note": "Không phải câu Công báo. Khoảng trắng quanh dấu câu trong phần lời vẫn chưa chốt."
     }
   ],
   "groups": [
@@ -66,7 +76,7 @@
         }
       ],
       "open_questions": [
-        "Nghị định không có ví dụ Hà Nội ở điểm này. Điểm 1.c chỉ ghi 'Thủ đô Hà Nội', không ghi 'Thành phố Hà Nội'. Bộ mẫu không chọn một trong hai dạng 'thành phố Hà Nội' hay 'Thành phố Hà Nội'."
+        "Nghị định không có ví dụ Hà Nội ở điểm này. Dạng thành phố Hà Nội là quyết định của chủ dự án tại place.hanoi-generic-form, không phải câu Công báo. Thủ đô Hà Nội vẫn là dạng đặc biệt của điểm 1.c."
       ]
     },
     {
@@ -120,14 +130,19 @@
     {
       "id": "place.hanoi-generic-form",
       "group": "place-name-capitalization",
-      "certainty": "uncertain",
+      "certainty": "established",
       "disposition": "reference",
-      "applies_when": "Chưa xác định. Không chọn dạng cho Hà Nội ngoài chữ Thủ đô Hà Nội đã ghi ở điểm 1.c.",
-      "statement": "Điểm 1.a không lấy Hà Nội làm ví dụ. Điểm 1.c chỉ ghi Thủ đô Hà Nội. Nghị định không chọn thành phố Hà Nội hay Thành phố Hà Nội.",
-      "source_ids": ["nd30-2020"],
-      "source_locator": "Phụ lục II, Mục III, điểm 1.a và điểm 1.c",
-      "open_questions": [
-        "Khánh chưa chốt thành phố Hà Nội hay Thành phố Hà Nội. Không coi một trong hai là lỗi."
+      "applies_when": "Quyết định của Khánh Trần ngày 08/12/2026. Không phải câu Công báo. Thủ đô Hà Nội ở điểm 1.c giữ nguyên.",
+      "statement": "Dạng đã chốt là thành phố Hà Nội, không viết Thành phố. Không phải câu Công báo.",
+      "source_ids": ["owner-2026-12-08", "nd30-2020"],
+      "source_locator": "Quyết định của Khánh Trần ngày 08/12/2026. Phụ lục II, Mục III, điểm 1.a và điểm 1.c không chọn dạng này.",
+      "source_quote": "Quyết định của Khánh Trần ngày 08/12/2026, không phải câu Công báo: dạng dùng là thành phố Hà Nội.",
+      "examples": [
+        {
+          "role": "quoted",
+          "text": "thành phố Hà Nội",
+          "note": "Quyết định của chủ dự án, không phải câu Công báo."
+        }
       ]
     },
     {
@@ -160,20 +175,30 @@
         { "role": "quoted", "text": "vịnh Hạ Long" }
       ],
       "open_questions": [
-        "Nghị định không cho cách thử với địa danh không có trong ví dụ, ví dụ sông Hồng hoặc Đèo Hải Vân. Không bịa dạng chuẩn cho các tên đó."
+        "Công báo không có sông Hồng hay đèo Hải Vân. Dạng viết thường danh từ địa hình là quyết định của chủ dự án tại place.terrain-unlisted, không phải ví dụ Công báo."
       ]
     },
     {
       "id": "place.terrain-unlisted",
       "group": "place-name-capitalization",
-      "certainty": "uncertain",
+      "certainty": "established",
       "disposition": "reference",
-      "applies_when": "Chưa xác định. Không chọn dạng viết cho địa danh không có trong ví dụ của điểm 1.d.",
-      "statement": "Điểm 1.d không có ví dụ sông Hồng hay đèo Hải Vân. Danh sách địa hình được kê không có từ đèo. Không chọn dạng viết hoa cho hai tên này.",
-      "source_ids": ["nd30-2020"],
-      "source_locator": "Phụ lục II, Mục III, điểm 1.d",
-      "open_questions": [
-        "Khánh chưa chốt sông Hồng và đèo Hải Vân. Không suy từ ví dụ sông Vàm Cỏ hay từ danh sách địa hình."
+      "applies_when": "Quyết định của Khánh Trần ngày 08/12/2026. Không phải câu Công báo. Không đè các ví dụ điểm 1.d.",
+      "statement": "sông Hồng và đèo Hải Vân: danh từ địa hình viết thường. Không phải câu Công báo.",
+      "source_ids": ["owner-2026-12-08", "nd30-2020"],
+      "source_locator": "Quyết định của Khánh Trần ngày 08/12/2026. Phụ lục II, Mục III, điểm 1.d không có hai tên này.",
+      "source_quote": "Quyết định của Khánh Trần ngày 08/12/2026, không phải câu Công báo: sông Hồng, đèo Hải Vân.",
+      "examples": [
+        {
+          "role": "quoted",
+          "text": "sông Hồng",
+          "note": "Quyết định của chủ dự án, không phải câu Công báo."
+        },
+        {
+          "role": "quoted",
+          "text": "đèo Hải Vân",
+          "note": "Quyết định của chủ dự án, không phải câu Công báo."
+        }
       ]
     },
     {
@@ -279,44 +304,35 @@
     {
       "id": "cap.line-break",
       "group": "capitalization-after-punctuation",
-      "certainty": "uncertain",
+      "certainty": "established",
       "disposition": "reference",
-      "applies_when": "Chưa xác định. Không dùng cho kiểm tra.",
-      "statement": "Mục I có điều kiện 'khi xuống dòng' nhưng không định nghĩa đó là đoạn mới, dòng liệt kê, hay mỗi lần chữ tự động xuống dòng.",
-      "source_ids": ["nd30-2020"],
-      "source_locator": "Phụ lục II, Mục I",
-      "source_quote": "Viết hoa chữ cái đầu âm tiết thứ nhất của một câu hoàn chỉnh: Sau dấu chấm câu (.); sau dấu chấm hỏi (?); sau dấu chấm than (!) và khi xuống dòng.",
-      "open_questions": [
-        "Phụ lục I trình bày phần lời bằng chữ in thường. Coi mọi dòng bị ngắt vì hết khổ là chỗ phải viết hoa sẽ trái với cách trình bày đó. Bộ mẫu không chọn một nghĩa cho 'xuống dòng'."
-      ]
+      "applies_when": "Quyết định của Khánh Trần ngày 08/12/2026. Không phải câu Công báo. Không coi ngắt dòng vì hết khổ giấy là xuống dòng.",
+      "statement": "Khi xuống dòng nghĩa là đoạn mới: viết hoa chữ cái đầu đoạn. Không phải câu Công báo.",
+      "source_ids": ["owner-2026-12-08", "nd30-2020"],
+      "source_locator": "Quyết định của Khánh Trần ngày 08/12/2026. Phụ lục II, Mục I không định nghĩa khi xuống dòng.",
+      "source_quote": "Quyết định của Khánh Trần ngày 08/12/2026, không phải câu Công báo: khi xuống dòng là đoạn mới."
     },
     {
       "id": "cap.unlisted-marks",
       "group": "capitalization-after-punctuation",
-      "certainty": "uncertain",
+      "certainty": "established",
       "disposition": "reference",
-      "applies_when": "Chưa xác định. Không dùng cho kiểm tra.",
-      "statement": "Mục I không kể dấu phẩy, dấu chấm phẩy và dấu hai chấm. Nghị định không viết câu cấm viết hoa sau các dấu đó.",
-      "source_ids": ["nd30-2020"],
-      "source_locator": "Phụ lục II, Mục I, đọc cùng chỗ nghị định không nêu các dấu kia",
-      "open_questions": [
-        "Im lặng của Mục I không thành quy tắc 'viết thường sau dấu chấm phẩy'. Tên riêng sau các dấu này vẫn theo mục viết hoa tên riêng.",
-        "Dấu hai chấm mở lời dẫn hoặc danh sách không có quy tắc viết hoa riêng trong Mục I. Mẫu 'Kính gửi:' và 'Nơi nhận:' thuộc vị trí dấu, không phải quy tắc hoa toàn bộ phần sau dấu hai chấm."
-      ]
+      "applies_when": "Quyết định của Khánh Trần ngày 08/12/2026. Không phải câu Công báo. Dấu hai chấm thuộc mục cap.after-colon. Tên riêng đã có dạng viết hoa thì giữ dạng đó.",
+      "statement": "Sau dấu phẩy và sau dấu chấm phẩy, viết thường chữ cái tiếp theo. Không phải câu Công báo.",
+      "source_ids": ["owner-2026-12-08", "nd30-2020"],
+      "source_locator": "Quyết định của Khánh Trần ngày 08/12/2026. Phụ lục II, Mục I không kể dấu phẩy và dấu chấm phẩy.",
+      "source_quote": "Quyết định của Khánh Trần ngày 08/12/2026, không phải câu Công báo: sau dấu phẩy và dấu chấm phẩy thì viết thường chữ cái tiếp theo."
     },
     {
       "id": "cap.after-colon",
       "group": "capitalization-after-punctuation",
-      "certainty": "uncertain",
+      "certainty": "established",
       "disposition": "reference",
-      "applies_when": "Chưa xác định. Không dùng để bắt viết hoa hay viết thường sau dấu hai chấm.",
-      "statement": "Mục I không kể dấu hai chấm trong các dấu mà chữ cái đầu của câu hoàn chỉnh phải viết hoa. Nghị định không nói viết hoa chữ cái đầu sau dấu hai chấm.",
-      "source_ids": ["nd30-2020"],
-      "source_locator": "Phụ lục II, Mục I",
-      "source_quote": "Viết hoa chữ cái đầu âm tiết thứ nhất của một câu hoàn chỉnh: Sau dấu chấm câu (.); sau dấu chấm hỏi (?); sau dấu chấm than (!) và khi xuống dòng.",
-      "open_questions": [
-        "Khánh chưa chốt có viết hoa chữ cái đầu sau dấu hai chấm hay không."
-      ]
+      "applies_when": "Quyết định của Khánh Trần ngày 08/12/2026. Không phải câu Công báo. Không đổi quy tắc dấu hai chấm của Số, Kính gửi, Nơi nhận và Lưu.",
+      "statement": "Viết hoa chữ cái đầu sau dấu hai chấm. Không phải câu Công báo.",
+      "source_ids": ["owner-2026-12-08", "nd30-2020"],
+      "source_locator": "Quyết định của Khánh Trần ngày 08/12/2026. Phụ lục II, Mục I không kể dấu hai chấm.",
+      "source_quote": "Quyết định của Khánh Trần ngày 08/12/2026, không phải câu Công báo: viết hoa chữ cái đầu sau dấu hai chấm."
     },
     {
       "id": "punct.dateline",
