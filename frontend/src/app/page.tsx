@@ -137,6 +137,10 @@ export default function HomePage() {
       if (!res.ok) {
         throw new Error(data?.detail || "Không phân tích được văn bản.");
       }
+      if (data?.converted === false) {
+        setErrorMsg(typeof data.warning === "string" ? data.warning : "Chưa chuyển được file .doc.");
+        return;
+      }
       setResult(data);
       const fixableRules = new Set<string>(
         (data.issues as IssueItem[]).filter((issue) => issue.auto_fixable).map((issue) => issue.rule_id),
@@ -159,10 +163,14 @@ export default function HomePage() {
     setErrorMsg("");
     try {
       const ready = await asDocx(picked, API_BASE);
-      setFile(ready);
+      setFile(ready.file);
       setPanel("doc");
       setMode("original");
-      void analyzeRef.current(ready, standardRef.current);
+      if (ready.warning) {
+        setErrorMsg(ready.warning);
+        return;
+      }
+      void analyzeRef.current(ready.file, standardRef.current);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Không mở được tệp.");
     }
@@ -200,6 +208,12 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!file) {
+      setPreview(null);
+      setPreviewState("idle");
+      return;
+    }
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith(".doc") && !lowerName.endsWith(".docx")) {
       setPreview(null);
       setPreviewState("idle");
       return;
@@ -369,6 +383,10 @@ export default function HomePage() {
       if (!res.ok) {
         const detail = data && typeof data.detail === "string" ? data.detail : "Không mở được soạn thảo.";
         throw new Error(detail);
+      }
+      if (data?.converted === false) {
+        setEditorError(typeof data.warning === "string" ? data.warning : "Chưa chuyển được file .doc.");
+        return;
       }
       setEditor({
         fileId: data.file_id,

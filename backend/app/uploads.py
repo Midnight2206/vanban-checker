@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -10,24 +11,31 @@ from app.collabora import CollaboraError, convert_office
 from app.limits import MAX_UPLOAD_BYTES
 
 _FORMAT_ERROR = "Chỉ hỗ trợ file định dạng .doc hoặc .docx."
-_DOC_ERROR = "Không chuyển được file .doc."
+DOC_PENDING_WARNING = "Chưa chuyển được file .doc."
 
 
-def prepare_office_bytes(filename: str | None, content: bytes) -> tuple[bytes, str]:
-    """Return docx bytes and a .docx file name. .docx bytes are not sent anywhere."""
+@dataclass(frozen=True)
+class PreparedUpload:
+    content: bytes
+    name: str
+    warning: str | None = None
+
+
+def prepare_office_bytes(filename: str | None, content: bytes) -> PreparedUpload:
+    """Return docx bytes, or the original .doc when Collabora cannot convert it yet."""
     name = Path(filename or "").name
     lower = name.lower()
     if lower.endswith(".docx"):
         _reject_empty_or_huge(content)
-        return content, name or "vanban.docx"
+        return PreparedUpload(content, name or "vanban.docx")
     if lower.endswith(".doc"):
         _reject_empty_or_huge(content)
         try:
-            converted = convert_office(content, "docx", name)
+            converted = convert_office(content, "docx", name or "vanban.doc")
         except CollaboraError:
-            raise HTTPException(status_code=503, detail=_DOC_ERROR) from None
-        stem = name[: -len(".doc")] or "vanban"
-        return converted, f"{stem}.docx"
+            return PreparedUpload(content, name or "vanban.doc", warning=DOC_PENDING_WARNING)
+        stem = (name or "vanban.doc")[: -len(".doc")] or "vanban"
+        return PreparedUpload(converted, f"{stem}.docx")
     raise HTTPException(status_code=400, detail=_FORMAT_ERROR)
 
 

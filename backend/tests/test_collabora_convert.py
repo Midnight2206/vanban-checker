@@ -10,6 +10,7 @@ from docx import Document
 from fastapi.testclient import TestClient
 
 from app.collabora import PDF_SKIPPED_WARNING, convert_office
+from app.uploads import DOC_PENDING_WARNING
 from app.limits import MAX_UPLOAD_BYTES
 from app.main import app
 from app.redact import RedactAccessToken
@@ -141,7 +142,11 @@ def test_doc_upload_converts_then_analyzes(monkeypatch):
     assert seen["upload_name"] == "cong-van.doc"
 
 
-def test_doc_convert_failure_does_not_block_docx(monkeypatch):
+def _doc_file():
+    return {"file": ("cong-van.doc", b"\xd0\xcf\x11\xe0doc", "application/msword")}
+
+
+def test_doc_is_accepted_when_collabora_is_down(monkeypatch):
     monkeypatch.setenv("COLLABORA_URL", "http://collabora:9980")
 
     def fake_post(*_args, **_kwargs):
@@ -149,17 +154,30 @@ def test_doc_convert_failure_does_not_block_docx(monkeypatch):
 
     monkeypatch.setattr("app.collabora._post", fake_post)
     client = _client()
-    failed = client.post(
-        "/api/analyze",
-        files={"file": ("cong-van.doc", b"\xd0\xcf\x11\xe0doc", "application/msword")},
-    )
-    assert failed.status_code == 503
-    assert failed.json()["detail"] == "Không chuyển được file .doc."
-    assert _BODY not in failed.text
+    for path in ("/api/analyze", "/api/fix", "/api/normalize", "/api/convert"):
+        accepted = client.post(path, files=_doc_file())
+        assert accepted.status_code == 200, path
+        body = accepted.json()
+        assert body["converted"] is False
+        assert body["warning"] == DOC_PENDING_WARNING
+        assert body["filename"] == "cong-van.doc"
+        assert _BODY not in accepted.text
 
     ok = client.post("/api/fix", files={"file": ("mau.docx", _docx(), _DOCX)})
     assert ok.status_code == 200
     assert ok.content[:2] == b"PK"
+
+
+def test_doc_is_accepted_when_collabora_is_unset(monkeypatch):
+    monkeypatch.delenv("COLLABORA_URL", raising=False)
+
+    def fail_post(*_args, **_kwargs):
+        raise AssertionError("network")
+
+    monkeypatch.setattr("app.collabora._post", fail_post)
+    response = _client().post("/api/analyze", files=_doc_file())
+    assert response.status_code == 200
+    assert response.json()["warning"] == DOC_PENDING_WARNING
 
 
 def test_oversized_doc_is_rejected_before_convert(monkeypatch):

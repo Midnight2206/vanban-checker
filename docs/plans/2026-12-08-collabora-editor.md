@@ -26,10 +26,14 @@ Mục này là kế hoạch của PR triển khai. Không merge khi Khánh chưa
 
 TCVN3 → Unicode chưa làm. Chưa có bước chuyển mã trước khi mở Collabora hay trước khi phân tích. Khánh cần chọn có làm không, và làm ở đâu.
 
-## Câu hỏi khác cần Khánh chốt
+## Đã chốt
+
+- Giới hạn CODE (khoảng 20 kết nối, 10 tài liệu, banner) là đủ. Giữ nguyên.
+- Phiên soạn thảo 30 phút. Giữ nguyên.
+- Collabora tắt thì vẫn nhận file `.doc` và báo «Chưa chuyển được file .doc.». Không từ chối tệp. File `.docx` vẫn phân tích và sửa thể thức.
+- `WOPI_SECRET` là biến môi trường trên máy chủ, không ghi secret vào repo.
+
+## Còn chờ
 
 - Hostname HTTPS của máy thật, và URL nội bộ mà container Collabora dùng để gọi WOPI. `aliasgroup1` phải trùng URL đó.
-- Giới hạn CODE (khoảng 20 kết nối, 10 tài liệu, banner không tắt) có đủ cho đơn vị không.
-- 30 phút cho một phiên soạn có đủ không.
-- File `.doc` khi Collabora tắt thì từ chối; file `.docx` vẫn phân tích và sửa thể thức. Có giữ cách này không.
-- Ai đặt `WOPI_SECRET` và mật khẩu admin Collabora trên máy thật. Giá trị `local-dev-only` chỉ để chạy máy riêng.
+- Mật khẩu admin Collabora trên máy thật. Không commit secret.

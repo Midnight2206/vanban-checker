@@ -78,7 +78,10 @@ async def editor_session(request: Request, file: UploadFile = File(...)):
     if not secret or not os.environ.get("WOPI_SRC_BASE", "").strip():
         raise HTTPException(status_code=503, detail=_SETUP)
     content = await file.read()
-    docx, name = prepare_office_bytes(file.filename, content)
+    prepared = prepare_office_bytes(file.filename, content)
+    if prepared.warning is not None:
+        return {"converted": False, "warning": prepared.warning, "filename": prepared.name}
+    docx, name = prepared.content, prepared.name
     store = get_store()
     store.cleanup(_max_age())
     stored = store.create(name, docx, max_age=_max_age(), origin=_editor_origin(request))

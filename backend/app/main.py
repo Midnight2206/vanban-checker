@@ -21,7 +21,7 @@ from app.engine.rebuild_header_block import rebuild_header_block
 from app.limits import MAX_UPLOAD_BYTES
 from app.redact import install_log_redaction
 from app.standards import get_standard, list_standards
-from app.uploads import prepare_office_bytes
+from app.uploads import PreparedUpload, prepare_office_bytes
 
 _DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
 install_log_redaction()
@@ -44,9 +44,15 @@ app.add_middleware(
 app.include_router(editor_router)
 
 
-async def _read_office(file: UploadFile) -> tuple[bytes, str]:
+async def _read_office(file: UploadFile) -> PreparedUpload:
     content = await file.read()
     return prepare_office_bytes(file.filename, content)
+
+
+def _pending_doc(prepared: PreparedUpload) -> dict | None:
+    if prepared.warning is None:
+        return None
+    return {"converted": False, "warning": prepared.warning, "filename": prepared.name}
 
 
 @app.get("/health")
@@ -73,7 +79,11 @@ def api_standards():
 @app.post("/api/convert")
 async def api_convert(file: UploadFile = File(...)):
     """Turn .doc into .docx via Collabora. A .docx is returned unchanged."""
-    content, name = await _read_office(file)
+    prepared = await _read_office(file)
+    pending = _pending_doc(prepared)
+    if pending is not None:
+        return pending
+    content, name = prepared.content, prepared.name
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -89,7 +99,11 @@ async def api_analyze(
     standard_id: str = Form("nd30_2020"),
 ):
     """Phân tích thể thức. Issue thêm paragraph_index, section_index, start, end (có thể null). Kết quả thêm page_count, pages, sections, pagination từ ngắt trang Word đã lưu."""
-    content, name = await _read_office(file)
+    prepared = await _read_office(file)
+    pending = _pending_doc(prepared)
+    if pending is not None:
+        return pending
+    content, name = prepared.content, prepared.name
     try:
         standard = get_standard(standard_id)
     except ValueError as exc:
@@ -107,7 +121,11 @@ async def api_fix(
     standard_id: str = Form("nd30_2020"),
     rules: str = Form(""),
 ):
-    content, name = await _read_office(file)
+    prepared = await _read_office(file)
+    pending = _pending_doc(prepared)
+    if pending is not None:
+        return pending
+    content, name = prepared.content, prepared.name
     try:
         standard = get_standard(standard_id)
     except ValueError as exc:
@@ -138,7 +156,11 @@ async def api_normalize(
     dry_run: bool = Form(False),
 ):
     """Chuẩn hóa đoạn trên bản sao. Không nhận mm hay cỡ chữ từ client."""
-    content, _name = await _read_office(file)
+    prepared = await _read_office(file)
+    pending = _pending_doc(prepared)
+    if pending is not None:
+        return pending
+    content = prepared.content
     try:
         standard = get_standard(standard_id)
     except ValueError as exc:
