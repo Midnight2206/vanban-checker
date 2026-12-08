@@ -10,16 +10,21 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
+from app.collabora import check_pdf
+from app.editor.routes import router as editor_router
 from app.engine.analyzer import analyze_docx_bytes
 from app.engine.fixer import fix_docx_bytes
 from app.engine.format_config import load_format_config
 from app.engine.format_report import ExtractedHeader, FormatReport, PdfCheck
 from app.engine.normalize_paragraphs import normalize_paragraphs
 from app.engine.rebuild_header_block import rebuild_header_block
+from app.limits import MAX_UPLOAD_BYTES
+from app.redact import install_log_redaction
 from app.standards import get_standard, list_standards
+from app.uploads import prepare_office_bytes
 
-MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
 _DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+install_log_redaction()
 
 
 def cors_origins() -> list[str]:
@@ -36,16 +41,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(editor_router)
 
 
-def _validate_docx(file: UploadFile, content: bytes) -> None:
-    name = (file.filename or "").lower()
-    if not name.endswith(".docx"):
-        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ file định dạng .docx.")
-    if not content:
-        raise HTTPException(status_code=400, detail="File tải lên đang trống.")
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="File vượt quá giới hạn 15 MB.")
+async def _read_office(file: UploadFile) -> tuple[bytes, str]:
+    content = await file.read()
+    return prepare_office_bytes(file.filename, content)
 
 
 @app.get("/health")
@@ -69,20 +70,32 @@ def api_standards():
     }
 
 
+@app.post("/api/convert")
+async def api_convert(file: UploadFile = File(...)):
+    """Turn .doc into .docx via Collabora. A .docx is returned unchanged."""
+    content, name = await _read_office(file)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+        },
+    )
+
+
 @app.post("/api/analyze")
 async def api_analyze(
     file: UploadFile = File(...),
     standard_id: str = Form("nd30_2020"),
 ):
     """Phân tích thể thức. Issue thêm paragraph_index, section_index, start, end (có thể null). Kết quả thêm page_count, pages, sections, pagination từ ngắt trang Word đã lưu."""
-    content = await file.read()
-    _validate_docx(file, content)
+    content, name = await _read_office(file)
     try:
         standard = get_standard(standard_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     try:
-        result = analyze_docx_bytes(content, file.filename or "document.docx", standard)
+        result = analyze_docx_bytes(content, name, standard)
     except Exception:
         raise HTTPException(status_code=400, detail="Không đọc được file .docx. Vui lòng kiểm tra file có bị hỏng không.")
     return result
@@ -94,8 +107,7 @@ async def api_fix(
     standard_id: str = Form("nd30_2020"),
     rules: str = Form(""),
 ):
-    content = await file.read()
-    _validate_docx(file, content)
+    content, name = await _read_office(file)
     try:
         standard = get_standard(standard_id)
     except ValueError as exc:
@@ -107,7 +119,7 @@ async def api_fix(
     except Exception:
         raise HTTPException(status_code=400, detail="Không xử lý được file .docx.")
 
-    base_name = (file.filename or "vanban.docx").rsplit(".", 1)[0]
+    base_name = name.rsplit(".", 1)[0]
     out_name = f"{base_name}_da_chuan_hoa.docx"
     return Response(
         content=fixed_bytes,
@@ -126,8 +138,7 @@ async def api_normalize(
     dry_run: bool = Form(False),
 ):
     """Chuẩn hóa đoạn trên bản sao. Không nhận mm hay cỡ chữ từ client."""
-    content = await file.read()
-    _validate_docx(file, content)
+    content, _name = await _read_office(file)
     try:
         standard = get_standard(standard_id)
     except ValueError as exc:
@@ -165,11 +176,14 @@ def _normalize_copy(document, standard, *, rebuild_header: bool, dry_run: bool) 
     if any(change.kind == "tab_kept" for change in paragraph_changes):
         warnings.append("cần kiểm tra thủ công")
     docx_base64 = None
-    if not dry_run:
+    if dry_run:
+        pdf_check = PdfCheck(status="skipped", warning=None)
+    else:
         out = BytesIO()
         document.save(out)
-        docx_base64 = base64.b64encode(out.getvalue()).decode("ascii")
-    # PDF conversion is paused. Keep the step visible, but do not warn on every run.
+        raw = out.getvalue()
+        docx_base64 = base64.b64encode(raw).decode("ascii")
+        pdf_check = check_pdf(raw)
     return FormatReport(
         dry_run=dry_run,
         standard_id=standard.id,
@@ -178,6 +192,6 @@ def _normalize_copy(document, standard, *, rebuild_header: bool, dry_run: bool) 
         confidence=confidence,
         header_rebuilt=header_rebuilt,
         extracted=extracted,
-        pdf_check=PdfCheck(status="skipped", warning=None),
+        pdf_check=pdf_check,
         docx_base64=docx_base64,
     )

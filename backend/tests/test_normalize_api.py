@@ -164,7 +164,7 @@ def test_reuses_existing_upload_errors():
 
     wrong = _post(b"xin chao", filename="ghi-chu.txt")
     assert wrong.status_code == 400
-    assert wrong.json()["detail"] == "Chỉ hỗ trợ file định dạng .docx."
+    assert wrong.json()["detail"] == "Chỉ hỗ trợ file định dạng .doc hoặc .docx."
 
     unknown = _post(_plain(), form={"standard_id": "khong-co"})
     assert unknown.status_code == 400
