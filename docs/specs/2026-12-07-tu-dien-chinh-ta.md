@@ -1,8 +1,8 @@
 # Đặc tả: Từ điển chính tả tiếng Việt — bộ dữ liệu khởi đầu
 
-Trạng thái: đề xuất bố cục dữ liệu. Chủ sở hữu nội dung: Khánh Trần. Tài liệu này không triển khai kiểm tra chính tả và không sửa fixer.
+Trạng thái: catalog 0.1.0 và kiểm tra chỉ đọc. Chủ sở hữu nội dung: Khánh Trần. Fixer không đổi chữ vì chính tả.
 
-Ngày: 2026-12-07. Nhánh tài liệu so với `feat/docker-compose`.
+Ngày dữ liệu: 2026-12-07. Kiểm tra chỉ đọc: 2026-12-08. Nhánh so với `main`.
 
 ## Mục tiêu
 
@@ -12,7 +12,7 @@ vanban-checker sau này cần một nguồn chính tả của chính dự án đ
 2. Ghi ba nhóm quy tắc đã giao: viết hoa địa danh, viết hoa sau dấu câu, vị trí dấu câu. Mỗi mục có câu đã đọc, vị trí điều khoản, mức chắc, và vài ví dụ.
 3. Để chỗ chưa chắc ở trạng thái chưa chắc, thay vì bịa một dạng đúng.
 
-Thành công của PR này: một người làm dịch vụ kiểm tra sau này đọc được catalog, biết mục nào trích từ Công báo, mục nào chưa được phép thành lỗi. Không có API, không có nút, không có câu giao diện.
+Thành công của bộ dữ liệu: một người đọc catalog biết mục nào trích từ Công báo và mục nào chưa được phép thành lỗi. Kiểm tra chỉ đọc nằm ở `POST /api/spelling`. Không có nút, không có câu giao diện. `POST /api/analyze`, `POST /api/fix` và `POST /api/normalize` không đọc catalog.
 
 ## Đã chốt ở spec thể thức, không mở lại
 
@@ -29,10 +29,10 @@ Thông số thể thức (lề, cỡ chữ, khổ giấy) vẫn ở `backend/app
 
 ## Ngoài phạm vi
 
-- Không sửa `backend/app/engine/analyzer.py`, `fixer.py`, API, test checker, hay giao diện.
+- Không sửa `backend/app/engine/analyzer.py`, `fixer.py`, hay giao diện. `POST /api/analyze`, `POST /api/fix` và `POST /api/normalize` giữ nguyên. Kiểm tra chính tả là route mới `POST /api/spelling`.
 - Không thêm thư viện.
 - Không cào từ điển, không nhập danh sách tỉnh huyện, không chép Mục II, IV, V của Phụ lục II (tên người, cơ quan, huân chương, ngày lễ).
-- Không quy tắc riêng cho dòng địa danh của văn bản quân sự. Phụ lục I Nghị định 30 giao phần đó cho Bộ Công an và Bộ Quốc phòng. Chưa đọc Thông tư 68/2023/TT-BQP hay Thông tư 183/2020/TT-BQP cho chính tả.
+- Không quy tắc riêng cho dòng địa danh của văn bản quân sự. Phụ lục I Nghị định 30 giao phần đó cho Bộ Công an và Bộ Quốc phòng. Bộ chính tả này không lấy thông tư của Bộ Quốc phòng làm nguồn.
 - Không câu chữ màn hình.
 
 ## Cách làm
@@ -139,21 +139,25 @@ data/spelling/vi-admin/catalog.json   nguồn, ba nhóm, các mục mẫu
 
 Một catalog, một phiên bản schema. Thêm mục sau này là thêm phần tử, không tạo catalog thứ hai cho cùng phạm vi văn bản hành chính.
 
-Mỗi mục có `id` ổn định, `group`, `certainty`, `applies_when`, `statement`, `source_ids`, `source_locator`. `source_quote` là câu ngắn đã đọc, không phải cả phụ lục. `examples` tối đa ba, `role` là `quoted` (có trong nguồn) hoặc `illustration` (bộ mẫu này chưa dùng illustration). Không có cột "sai → đúng" và không có danh sách từ.
+Mỗi mục có `id` ổn định, `group`, `certainty`, `applies_when`, `statement`, `source_ids`, `source_locator`. `source_quote` là câu ngắn đã đọc, không phải cả phụ lục. `examples` tối đa mười hai, đủ chỗ cho mọi ví dụ trong câu trích của một điểm, `role` là `quoted` (có trong nguồn) hoặc `illustration` (bộ mẫu này chưa dùng illustration). Không có cột "sai → đúng" và không có danh sách từ.
 
 `schema_version` hiện là `0.1.0`. Thêm trường tùy chọn thì tăng số giữa. Đổi nghĩa trường cũ hoặc bỏ trường thì tăng số đầu và viết spec mới. Id mục đã phát hành không được đổi nghĩa: muốn sửa quy tắc thì thêm mục mới và ghi mục cũ không còn dùng.
 
-Catalog có trần: tối đa 40 mục, mỗi mục tối đa 3 ví dụ, mỗi ví dụ tối đa 180 ký tự. Trần này chặn việc nhét từ điển vào file mẫu.
+Catalog có trần: tối đa 40 mục, mỗi mục tối đa 12 ví dụ, mỗi ví dụ tối đa 180 ký tự. Trần này chặn việc nhét từ điển vào file mẫu.
 
-## Hợp đồng cho dịch vụ sau
+## Kiểm tra chỉ đọc
 
-Chưa thực hiện. Khi làm, dịch vụ chỉ được xét mục `certainty` là `established`, và chỉ sau một spec riêng đổi `disposition` khỏi `reference`. Mục `uncertain` không thành lỗi. Sửa chữ chỉ khi người dùng duyệt từng chỗ, đúng chốt của spec thể thức. Không gửi nguyên văn người dùng ra ngoài để xin chính tả.
+`backend/app/engine/spelling_check.py` đọc catalog. `POST /api/spelling` nhận một file `.docx` và trả cảnh báo kèm vị trí đoạn. Module không ghi lại file và không có trường văn bản đã sửa.
+
+Mục `certainty` là `established` được phép cảnh báo. Mục `uncertain` không thành lỗi; nếu có một chỗ chạm câu chưa chốt thì câu trả về chỉ là `cần kiểm tra thủ công`. `disposition` vẫn là `reference`: chưa được sửa chữ. Quyết định 240/QĐ không áp vào văn bản hành chính khi khác Phụ lục II. `Pháp` và `Anh` là ví dụ một âm tiết trong nghị định; module không soi hai chữ đó trong câu thường vì chúng cũng là từ thông dụng.
+
+Ba chỗ nguồn không chốt, module không chọn dạng: `thành phố Hà Nội` hay `Thành phố Hà Nội`; `sông Hồng` và `đèo Hải Vân`; viết hoa chữ cái đầu sau dấu hai chấm.
 
 File gợi ý `spelling_words.py` trong spec thể thức vẫn là chỗ có thể chứa cặp từ sau này, nếu có nguồn cho từng cặp. Nó không thay catalog cho ba nhóm quy tắc này.
 
 ## Kiểm tra bộ mẫu
 
-PR này không có test pytest, vì chưa có checker. Kiểm tra được chạy bằng Python chuẩn: JSON đọc được, đúng schema tự kiểm (đủ trường, đúng enum, id không trùng, mọi `source_ids` có nguồn, mục `uncertain` có câu hỏi mở, không quá ba ví dụ). Lệnh và kết quả nằm ở phần xác minh của PR, không phải một dịch vụ.
+Pytest ở `backend/tests/test_spelling_catalog.py`, `test_spelling_check.py` và `test_spelling_api.py`. Catalog phải khớp schema, id không trùng, mỗi mục trích đúng điều hoặc phụ lục của Nghị định 30 hoặc Quyết định 240, và ví dụ trích phải khớp quy tắc. API chính tả không đổi kết quả của analyze, fix và normalize.
 
 ## Ranh giới
 

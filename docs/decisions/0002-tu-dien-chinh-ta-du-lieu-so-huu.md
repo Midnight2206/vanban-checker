@@ -34,3 +34,6 @@ Mục không có câu hoặc ví dụ trong nguồn đã đọc thì `certainty`
 - Dịch vụ kiểm tra sau này phải có spec riêng trước khi đọc catalog hoặc báo lỗi.
 - Cặp từ chính tả, nếu làm sau, có thể ở file Python đã được spec thể thức nhắc. Catalog này không bị thay bằng danh sách đó.
 - Thêm mục là việc dữ liệu có trích dẫn. Đổi nghĩa một id đã có thì tăng phiên bản schema.
+
+## Update
+2026-12-08. Module `backend/app/engine/spelling_check.py` và `POST /api/spelling` đọc catalog để cảnh báo. `disposition` vẫn là `reference`. Mục đã chốt được phép cảnh báo. Mục chưa chốt chỉ trả `cần kiểm tra thủ công`. Module không sửa chữ. Analyze, fix và normalize không đọc catalog.
