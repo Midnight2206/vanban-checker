@@ -133,7 +133,7 @@
         "source_quote": { "type": "string", "minLength": 1, "maxLength": 800 },
         "examples": {
           "type": "array",
-          "maxItems": 3,
+          "maxItems": 12,
           "items": { "$ref": "#/$defs/example" }
         },
         "open_questions": {

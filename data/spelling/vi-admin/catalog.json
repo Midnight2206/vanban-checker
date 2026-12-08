@@ -6,7 +6,7 @@
   "status": "starter",
   "owner": "Khánh Trần",
   "disposition": "reference",
-  "description": "Bộ mẫu quy tắc chính tả cho văn bản hành chính. Chỉ là dữ liệu tham chiếu trong repo. Không phải từ điển ngoài, không phải danh sách từ đã cào, và chưa được engine đọc.",
+  "description": "Bộ mẫu quy tắc chính tả cho văn bản hành chính. Dữ liệu trong repo, không phải từ điển ngoài. Module chỉ đọc để cảnh báo; mục chưa chắc chỉ báo cần kiểm tra thủ công; không sửa chữ.",
   "sources": [
     {
       "id": "nd30-2020",
@@ -118,12 +118,25 @@
       ]
     },
     {
+      "id": "place.hanoi-generic-form",
+      "group": "place-name-capitalization",
+      "certainty": "uncertain",
+      "disposition": "reference",
+      "applies_when": "Chưa xác định. Không chọn dạng cho Hà Nội ngoài chữ Thủ đô Hà Nội đã ghi ở điểm 1.c.",
+      "statement": "Điểm 1.a không lấy Hà Nội làm ví dụ. Điểm 1.c chỉ ghi Thủ đô Hà Nội. Nghị định không chọn thành phố Hà Nội hay Thành phố Hà Nội.",
+      "source_ids": ["nd30-2020"],
+      "source_locator": "Phụ lục II, Mục III, điểm 1.a và điểm 1.c",
+      "open_questions": [
+        "Khánh chưa chốt thành phố Hà Nội hay Thành phố Hà Nội. Không coi một trong hai là lỗi."
+      ]
+    },
+    {
       "id": "place.terrain",
       "group": "place-name-capitalization",
       "certainty": "established",
       "disposition": "reference",
       "applies_when": "Văn bản hành chính viết hoa theo Phụ lục II Nghị định 30/2020/NĐ-CP.",
-      "statement": "Danh từ chung chỉ địa hình cộng danh từ riêng một âm tiết mà thành tên riêng thì viết hoa các chữ của địa danh. Danh từ chung đứng cạnh tên riêng thì viết thường.",
+      "statement": "Danh từ chung chỉ địa hình cộng danh từ riêng một âm tiết mà thành tên riêng thì viết hoa đúng ví dụ của điều khoản, không viết hoa toàn bộ chữ. Danh từ chung đứng ngoài tên riêng thì viết thường.",
       "source_ids": ["nd30-2020"],
       "source_locator": "Phụ lục II, Mục III, điểm 1.d",
       "source_quote": "Tên địa lý được cấu tạo giữa danh từ chung chỉ địa hình (sông, núi, hồ, biển, cửa, bến, cầu, vũng, lạch, vàm,...) với danh từ riêng (có một âm tiết) trở thành tên riêng của địa danh đó: Viết hoa tất cả các chữ cái tạo nên địa danh. Ví dụ: Cửa Lò, Vũng Tàu, Lạch Trường, Vàm Cỏ, Cầu Giấy,... Trường hợp danh từ chung chỉ địa hình đi liền với danh từ riêng: Không viết hoa danh từ chung mà chỉ viết hoa danh từ riêng. Ví dụ: biển Cửa Lò, chợ Bến Thành, sông Vàm Cỏ, vịnh Hạ Long,...",
@@ -131,20 +144,36 @@
         {
           "role": "quoted",
           "text": "Cửa Lò",
-          "note": "Một ví dụ của vế tên riêng đã nhập làm một. Các ví dụ cùng vế còn Vũng Tàu, Lạch Trường, Vàm Cỏ, Cầu Giấy."
+          "note": "Vế tên riêng đã nhập làm một."
         },
+        { "role": "quoted", "text": "Vũng Tàu" },
+        { "role": "quoted", "text": "Lạch Trường" },
+        { "role": "quoted", "text": "Vàm Cỏ" },
+        { "role": "quoted", "text": "Cầu Giấy" },
         {
           "role": "quoted",
           "text": "biển Cửa Lò",
           "note": "Danh từ chung đứng ngoài tên riêng thì viết thường."
         },
-        {
-          "role": "quoted",
-          "text": "vịnh Hạ Long"
-        }
+        { "role": "quoted", "text": "chợ Bến Thành" },
+        { "role": "quoted", "text": "sông Vàm Cỏ" },
+        { "role": "quoted", "text": "vịnh Hạ Long" }
       ],
       "open_questions": [
         "Nghị định không cho cách thử với địa danh không có trong ví dụ, ví dụ sông Hồng hoặc Đèo Hải Vân. Không bịa dạng chuẩn cho các tên đó."
+      ]
+    },
+    {
+      "id": "place.terrain-unlisted",
+      "group": "place-name-capitalization",
+      "certainty": "uncertain",
+      "disposition": "reference",
+      "applies_when": "Chưa xác định. Không chọn dạng viết cho địa danh không có trong ví dụ của điểm 1.d.",
+      "statement": "Điểm 1.d không có ví dụ sông Hồng hay đèo Hải Vân. Danh sách địa hình được kê không có từ đèo. Không chọn dạng viết hoa cho hai tên này.",
+      "source_ids": ["nd30-2020"],
+      "source_locator": "Phụ lục II, Mục III, điểm 1.d",
+      "open_questions": [
+        "Khánh chưa chốt sông Hồng và đèo Hải Vân. Không suy từ ví dụ sông Vàm Cỏ hay từ danh sách địa hình."
       ]
     },
     {
@@ -179,11 +208,23 @@
       "source_quote": "Tên địa lý đã được phiên âm sang âm Hán - Việt: Viết theo quy tắc viết hoa tên địa lý Việt Nam. Ví dụ: Bắc Kinh, Bình Nhưỡng, Pháp, Anh,... Tên địa lý phiên âm không sang âm Hán - Việt (phiên âm trực tiếp sát cách đọc của nguyên ngữ): Viết hoa theo quy tắc viết hoa tên người nước ngoài quy định tại điểm b khoản 2 Mục II Phụ lục này. Ví dụ: Mát-xcơ-va, Men-bơn,...",
       "examples": [
         { "role": "quoted", "text": "Bắc Kinh" },
+        { "role": "quoted", "text": "Bình Nhưỡng" },
+        {
+          "role": "quoted",
+          "text": "Pháp",
+          "note": "Ví dụ địa danh một âm tiết. Không lấy chữ pháp trong pháp luật làm ví dụ này."
+        },
+        {
+          "role": "quoted",
+          "text": "Anh",
+          "note": "Ví dụ địa danh một âm tiết. Không lấy chữ anh trong anh em làm ví dụ này."
+        },
         {
           "role": "quoted",
           "text": "Mát-xcơ-va",
           "note": "Ví dụ có gạch nối. Không sửa thành dạng Latinh của Quyết định 240/QĐ."
-        }
+        },
+        { "role": "quoted", "text": "Men-bơn" }
       ],
       "open_questions": [
         "Quyết định 240/QĐ, ở phần tên riêng không phải tiếng Việt, giữ dạng Latinh như Moskva và Paris. Phạm vi quyết định đó khác. Bộ mẫu không ghi Moskva là dạng sửa của Mát-xcơ-va."
@@ -197,7 +238,7 @@
       "applies_when": "Sách giáo khoa, báo và văn bản ngành giáo dục theo Điều 1 Quyết định 240/QĐ. Không áp vào văn bản hành chính khi khác Phụ lục II Nghị định 30.",
       "statement": "Với tên nơi chốn tiếng Việt trong phạm vi Quyết định 240/QĐ: viết hoa chữ cái đầu mọi âm tiết, không gạch nối.",
       "source_ids": ["qd240-1984"],
-      "source_locator": "Quy định kèm theo, mục tên riêng tiếng Việt, điểm a",
+      "source_locator": "Điều 1; Quy định kèm theo, mục tên riêng tiếng Việt, điểm a",
       "source_quote": "Đối với tên người và tên nơi chốn, viết hoa chữ cái đầu tất cả các âm tiết, không dùng gạch nối. Thí dụ: Trần Quốc Toản, Quang Trung, Hà Nội, Bình Trị Thiên, Vũng Tàu",
       "examples": [
         {
@@ -264,12 +305,26 @@
       ]
     },
     {
+      "id": "cap.after-colon",
+      "group": "capitalization-after-punctuation",
+      "certainty": "uncertain",
+      "disposition": "reference",
+      "applies_when": "Chưa xác định. Không dùng để bắt viết hoa hay viết thường sau dấu hai chấm.",
+      "statement": "Mục I không kể dấu hai chấm trong các dấu mà chữ cái đầu của câu hoàn chỉnh phải viết hoa. Nghị định không nói viết hoa chữ cái đầu sau dấu hai chấm.",
+      "source_ids": ["nd30-2020"],
+      "source_locator": "Phụ lục II, Mục I",
+      "source_quote": "Viết hoa chữ cái đầu âm tiết thứ nhất của một câu hoàn chỉnh: Sau dấu chấm câu (.); sau dấu chấm hỏi (?); sau dấu chấm than (!) và khi xuống dòng.",
+      "open_questions": [
+        "Khánh chưa chốt có viết hoa chữ cái đầu sau dấu hai chấm hay không."
+      ]
+    },
+    {
       "id": "punct.dateline",
       "group": "punctuation-placement",
       "certainty": "established",
       "disposition": "reference",
       "applies_when": "Dòng địa danh và thời gian ban hành trên văn bản hành chính theo Phụ lục I Nghị định 30/2020/NĐ-CP.",
-      "statement": "Sau địa danh trên dòng ban hành có dấu phẩy. Mẫu in kèm ghi địa danh rồi dấu phẩy, rồi ngày tháng năm.",
+      "statement": "Các chữ cái đầu của địa danh trên dòng ban hành viết hoa, và sau địa danh có dấu phẩy. Mẫu in kèm ghi địa danh rồi dấu phẩy, rồi ngày tháng năm.",
       "source_ids": ["nd30-2020"],
       "source_locator": "Phụ lục I, Phần I, Mục II, điểm 4.c; bảng minh họa ô số 4",
       "source_quote": "các chữ cái đầu của địa danh phải viết hoa; sau địa danh có dấu phẩy (,)",
@@ -295,7 +350,7 @@
       "certainty": "established",
       "disposition": "reference",
       "applies_when": "Số và ký hiệu văn bản hành chính theo Phụ lục I Nghị định 30/2020/NĐ-CP.",
-      "statement": "Giữa số và ký hiệu là dấu gạch chéo. Giữa các nhóm chữ viết tắt trong ký hiệu là dấu gạch nối. Cả hai không cách chữ.",
+      "statement": "Sau từ Số có dấu hai chấm. Giữa số và ký hiệu là dấu gạch chéo. Giữa các nhóm chữ viết tắt trong ký hiệu là dấu gạch nối. Gạch chéo và gạch nối không cách chữ.",
       "source_ids": ["nd30-2020"],
       "source_locator": "Phụ lục I, Phần I, Mục II, điểm 3.c; bảng minh họa ô số 3",
       "source_quote": "sau từ “Số” có dấu hai chấm (:); ... Giữa số và ký hiệu văn bản có dấu gạch chéo (/), giữa các nhóm chữ viết tắt trong ký hiệu văn bản có dấu gạch nối (-), không cách chữ.",
@@ -358,7 +413,7 @@
       "applies_when": "Chưa xác định. Không dùng cho phần lời của văn bản.",
       "statement": "Trong phần đã đọc của Nghị định 30 và của Quyết định 240/QĐ không thấy quy tắc khoảng trắng trước hoặc sau dấu chấm, dấu phẩy, dấu chấm phẩy, dấu hai chấm, dấu hỏi, dấu than trong phần lời.",
       "source_ids": ["nd30-2020", "qd240-1984"],
-      "source_locator": "Đối chiếu Điều 9, Phụ lục I và Phụ lục II Nghị định 30; phần chính tả đã đọc của Quyết định 240/QĐ",
+      "source_locator": "Điều 9; Phụ lục I; Phụ lục II Mục I và Mục III của Nghị định 30. Quyết định 240/QĐ: Điều 1; Quy định kèm theo, mục tên riêng tiếng Việt",
       "open_questions": [
         "Các hướng dẫn soạn thảo phổ biến thường nói không có khoảng trắng trước dấu và có một khoảng trắng sau dấu. Đó không phải câu của hai văn bản đã đọc. Không đưa thành quy tắc của bộ mẫu.",
         "Những chỗ nghị định đã nói 'không cách chữ' hoặc in sẵn một mẫu thì nằm ở mục riêng (số ký hiệu, dòng ban hành, nơi nhận), không kéo sang mọi dấu trong câu."
