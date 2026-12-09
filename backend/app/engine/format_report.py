@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-AppliedKind = Literal["indent", "heading", "header_block", "tab_kept"]
+AppliedKind = Literal["indent", "heading", "header_block", "header_line", "tab_kept"]
 PdfStatus = Literal["ok", "skipped", "failed"]
 
 

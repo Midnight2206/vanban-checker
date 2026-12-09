@@ -213,8 +213,9 @@ def test_uncertain_header_line_stays_unknown_and_is_not_reformatted():
 
     fixed = fix_docx_bytes(raw, standard)
     after = Document(BytesIO(fixed))
-    assert after.paragraphs[0].text == agency
-    assert after.paragraphs[0].alignment != WD_ALIGN_PARAGRAPH.JUSTIFY
+    agency_lines = [paragraph for paragraph in after.paragraphs if paragraph.text == agency]
+    assert len(agency_lines) == 1
+    assert agency_lines[0].alignment != WD_ALIGN_PARAGRAPH.JUSTIFY
 
 
 def test_long_right_aligned_footer_line_is_unknown_not_a_signature():

@@ -416,8 +416,17 @@ def test_tt68_does_not_inherit_nd30_page_numbers():
     assert issues == []
     fixed = fix_docx_bytes(raw, standard)
     after = Document(BytesIO(fixed))
-    assert _body_texts(after) == [_BODY, _BODY_NEXT]
-    assert _body_run_texts(after) == [_BODY, _BODY_NEXT]
+    assert [paragraph.text for paragraph in after.paragraphs if paragraph.text in (_BODY, _BODY_NEXT)] == [
+        _BODY,
+        _BODY_NEXT,
+    ]
+    body_runs = [
+        run.text
+        for paragraph in after.paragraphs
+        if paragraph.text in (_BODY, _BODY_NEXT)
+        for run in paragraph.runs
+    ]
+    assert body_runs == [_BODY, _BODY_NEXT]
     assert not _has_page_field(after.sections[0].header)
 
 

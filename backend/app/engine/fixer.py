@@ -17,6 +17,7 @@ from app.engine.analyzer import (
     _xml_local,
     paragraph_page_fields,
 )
+from app.engine.insert_header_lines import insert_missing_header_lines
 from app.engine.normalize_paragraphs import strip_leading_indent
 from app.engine.pagination import read_pagination
 from app.engine.roles import ParagraphRole, classify_paragraphs, component_format, set_paragraph_alignment
@@ -36,7 +37,9 @@ ALL_FIXABLE_RULES = {
     "line_spacing",
     "date_format",
     "extra_whitespace",
+    "national_name",
     "national_motto",
+    "place_and_date",
     "component_size",
     "component_alignment",
     "component_style",
@@ -264,7 +267,10 @@ def fix_docx_bytes(
     if "font_name" in rules and "Normal" in doc.styles:
         doc.styles["Normal"].font.name = standard.font_name
 
-    # 3. Paragraphs
+    # 3. Header lines the check reports missing, then the paragraphs already there.
+    if rules & {"national_name", "national_motto", "place_and_date"}:
+        insert_missing_header_lines(doc, standard, rules)
+
     roles = classify_paragraphs(doc, standard)
     for para, role in zip(doc.paragraphs, roles):
         stripped = para.text.strip()

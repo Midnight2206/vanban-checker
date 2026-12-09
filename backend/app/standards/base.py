@@ -101,6 +101,9 @@ class DocumentStandard:
     national_motto_format: ComponentFormat | None = None
     document_symbol_format: ComponentFormat | None = None
     place_and_date_format: ComponentFormat | None = None
+    # None: this pack does not give a sentence for a missing place-and-date line.
+    # The fixer must not invent a place name or a date.
+    place_and_date_pattern: str | None = None
     document_title_format: ComponentFormat | None = None
     recipients_format: ComponentFormat | None = None
     signature_format: ComponentFormat | None = None

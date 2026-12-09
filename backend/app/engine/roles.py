@@ -186,12 +186,17 @@ def _assign_region_labels(paragraphs, roles: list[ParagraphRole], standard: Docu
             roles[index] = ParagraphRole.RECIPIENTS
 
 
-def _is_place_and_date(text: str) -> bool:
+def is_place_and_date_line(text: str) -> bool:
+    """A place-and-date line is a date that ends the line. A date inside a sentence is not."""
     match = DATE_PATTERN.search(text)
     if match is None:
         return False
     tail = text[match.end() :].strip(" \t.,;")
     return tail == ""
+
+
+def _is_place_and_date(text: str) -> bool:
+    return is_place_and_date_line(text)
 
 
 def _is_all_caps(text: str) -> bool:

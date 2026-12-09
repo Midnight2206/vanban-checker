@@ -50,10 +50,8 @@ def test_analyze_detects_and_fixer_resolves_issues():
 
     fixed = fix_docx_bytes(raw, standard)
     after = analyze_docx_bytes(fixed, "mau_fixed.docx", standard)
-    # The sample never had a tiêu ngữ, số ký hiệu, nơi nhận, or chữ ký.
-    # Those stay as errors the fixer is not allowed to invent.
+    # Quốc hiệu and tiêu ngữ come from the pack. Số ký hiệu, nơi nhận, and chữ ký stay.
     assert [issue.rule_id for issue in after.issues] == [
-        "national_motto",
         "document_symbol",
         "recipients",
         "signature",
