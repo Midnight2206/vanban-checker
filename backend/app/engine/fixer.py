@@ -17,6 +17,7 @@ from app.engine.analyzer import (
     _xml_local,
     paragraph_page_fields,
 )
+from app.engine.normalize_paragraphs import strip_leading_indent
 from app.engine.pagination import read_pagination
 from app.engine.roles import ParagraphRole, classify_paragraphs, component_format, set_paragraph_alignment
 from app.standards.base import DocumentStandard, PageNumberRule
@@ -311,6 +312,8 @@ def fix_docx_bytes(
             if "space_after" in rules:
                 pf.space_after = Pt(standard.space_after_pt_default)
             if "first_line_indent" in rules:
+                # A leading tab is already an indent. Drop it, then set the pack indent once.
+                strip_leading_indent(para)
                 pf.first_line_indent = Mm(standard.first_line_indent_mm_default)
             if "line_spacing" in rules:
                 pf.line_spacing = standard.line_spacing_default

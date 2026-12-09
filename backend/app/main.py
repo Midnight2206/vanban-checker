@@ -179,6 +179,16 @@ async def api_normalize(
         raise HTTPException(status_code=400, detail="Không xử lý được file .docx.") from None
 
 
+def _validate_docx(file: UploadFile, content: bytes) -> None:
+    name = (file.filename or "").lower()
+    if not name.endswith(".docx"):
+        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ file định dạng .docx.")
+    if not content:
+        raise HTTPException(status_code=400, detail="File tải lên đang trống.")
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File vượt quá giới hạn 15 MB.")
+
+
 @app.post("/api/spelling")
 async def api_spelling(file: UploadFile = File(...)):
     """Cảnh báo chính tả từ catalog trong repo. Không sửa chữ."""

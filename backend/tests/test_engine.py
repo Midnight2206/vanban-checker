@@ -349,3 +349,29 @@ def test_exact_and_at_least_line_spacing_warns_without_a_multiple():
     for paragraph in after.paragraphs:
         assert paragraph.paragraph_format.line_spacing_rule == WD_LINE_SPACING.MULTIPLE
         assert paragraph.paragraph_format.line_spacing == 1.15
+
+
+def test_body_leading_tab_becomes_one_pack_indent():
+    """A leading tab is the indent. The pack indent replaces it, and a second pass does not add another."""
+    sentence = "Cơ quan hoàn thành báo cáo quý này theo đúng tiến độ được giao."
+    for standard_id in ("nd30_2020", "bqp_tt68_2023"):
+        standard = get_standard(standard_id)
+        doc = Document()
+        paragraph = doc.add_paragraph()
+        paragraph.add_run(f"\t{sentence}")
+        assert paragraph.runs[0].text.startswith("\t")
+        raw = _save(doc)
+
+        fixed = fix_docx_bytes(raw, standard, {"first_line_indent"})
+        body = Document(BytesIO(fixed)).paragraphs[0]
+        assert body.text == sentence
+        assert "\t" not in body.text
+        assert body._p.xpath("./w:r//w:tab") == []
+        assert body.paragraph_format.first_line_indent == Mm(standard.first_line_indent_mm_default)
+
+        again = fix_docx_bytes(fixed, standard, {"first_line_indent"})
+        twice = Document(BytesIO(again)).paragraphs[0]
+        assert twice.text == sentence
+        assert "\t" not in twice.text
+        assert twice._p.xpath("./w:r//w:tab") == []
+        assert twice.paragraph_format.first_line_indent == body.paragraph_format.first_line_indent
