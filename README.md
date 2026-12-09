@@ -32,9 +32,9 @@ Lần đầu Collabora có thể tải từ điển tiếng Việt (`vi_VN`) nê
 
 Cần một reverse proxy (Nginx hoặc Caddy) với tên miền và HTTPS. Proxy đó:
 
-- kết thúc TLS (`ssl.termination=true` đã bật trong container; Collabora chỉ nói HTTP ở cổng 9980 nội bộ);
+- kết thúc TLS ở proxy và đặt `COLLABORA_SSL_TERMINATION=true` (Collabora vẫn chỉ nói HTTP ở cổng 9980 nội bộ). Máy Khánh để `false`: edge là HTTP, `true` khiến trang soạn gắn `wss://` và nginx trả 400 trước khi nâng cấp `/cool/ws`;
 - chuyển `/` tới giao diện, `/api` có thể vẫn là cổng API hoặc cũng đi qua proxy;
-- chuyển `/browser`, `/hosting`, `/cool` tới Collabora, kể cả WebSocket, và giữ `Host` cùng `X-Forwarded-Proto: https`;
+- chuyển `/browser`, `/hosting`, `/cool` tới Collabora, kể cả WebSocket (`/cool/ws`), và giữ `Host` cùng `X-Forwarded-Proto: https`;
 - không xuất 9980 ra internet.
 
 Đặt `COLLABORA_SERVER_NAME` bằng host công khai, `EDITOR_PUBLIC_ORIGIN` bằng origin HTTPS của trang, `COLLABORA_ALIASGROUP` và `WOPI_SRC_BASE` bằng URL mà container Collabora gọi được tới FastAPI (thường là URL nội bộ, không phải URL trình duyệt). `aliasgroup` phải trùng host trong `WOPISrc`.

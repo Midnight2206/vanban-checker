@@ -87,9 +87,13 @@ services:
       username: ${COLLABORA_USERNAME:-admin}
       password: ${COLLABORA_PASSWORD:-local-dev-only}
       DONT_GEN_SSL_CERT: "1"
+      # The published edge is plain HTTP. Termination must stay false so
+      # cool.html advertises ws://localhost:4100 and nginx can upgrade
+      # /cool/ws. Set COLLABORA_SSL_TERMINATION=true only behind a proxy
+      # that terminates TLS and sends X-Forwarded-Proto: https.
       extra_params: >-
         --o:ssl.enable=false
-        --o:ssl.termination=true
+        --o:ssl.termination=${COLLABORA_SSL_TERMINATION:-false}
         --o:net.proto=http
         --o:logging.level=warning
         --o:server_name=${COLLABORA_SERVER_NAME:-localhost:4100}
