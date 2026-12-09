@@ -56,6 +56,17 @@ def _pending_doc(prepared: PreparedUpload) -> dict | None:
     return {"converted": False, "warning": prepared.warning, "filename": prepared.name}
 
 
+def _validate_docx(file: UploadFile, content: bytes) -> None:
+    """Spelling still accepts only .docx. The other routes use prepare_office_bytes."""
+    name = (file.filename or "").lower()
+    if not name.endswith(".docx"):
+        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ file định dạng .docx.")
+    if not content:
+        raise HTTPException(status_code=400, detail="File tải lên đang trống.")
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File vượt quá giới hạn 15 MB.")
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
