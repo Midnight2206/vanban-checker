@@ -9,9 +9,10 @@ import tempfile
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from app.editor import clock
 from app.limits import MAX_UPLOAD_BYTES
 
 FILE_ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -27,6 +28,8 @@ class StoredFile:
     size: int
     updated_at: float
     origin: str = ""
+    last_activity_at: float = 0
+    closed: bool = False
 
 
 class EditorStore:
@@ -56,9 +59,17 @@ class EditorStore:
                 size=len(content),
                 updated_at=time.time(),
                 origin=origin,
+                last_activity_at=clock.now(),
+                closed=False,
             )
             self._write_meta(folder, stored)
             return stored
+
+    def stat(self, file_id: str) -> StoredFile | None:
+        folder = self._folder(file_id)
+        if folder is None:
+            return None
+        return self._read_meta(folder)
 
     def read(self, file_id: str) -> tuple[StoredFile, bytes] | None:
         folder = self._folder(file_id)
@@ -70,6 +81,32 @@ class EditorStore:
             return None
         return meta, body.read_bytes()
 
+    def touch(self, file_id: str, when: float) -> StoredFile | None:
+        folder = self._folder(file_id)
+        if folder is None:
+            return None
+        with self._lock:
+            current = self._read_meta(folder)
+            if current is None or current.closed:
+                return None
+            stored = replace(current, last_activity_at=when)
+            self._write_meta(folder, stored)
+            return stored
+
+    def mark_closed(self, file_id: str) -> StoredFile | None:
+        folder = self._folder(file_id)
+        if folder is None:
+            return None
+        with self._lock:
+            current = self._read_meta(folder)
+            if current is None:
+                return None
+            if current.closed:
+                return current
+            stored = replace(current, closed=True)
+            self._write_meta(folder, stored)
+            return stored
+
     def overwrite(self, file_id: str, content: bytes) -> StoredFile | None:
         if len(content) > MAX_UPLOAD_BYTES:
             raise ValueError("size")
@@ -78,7 +115,7 @@ class EditorStore:
             return None
         with self._lock:
             current = self._read_meta(folder)
-            if current is None:
+            if current is None or current.closed:
                 return None
             self._write_body(folder / "body", content)
             try:
@@ -92,6 +129,8 @@ class EditorStore:
                 size=len(content),
                 updated_at=time.time(),
                 origin=current.origin,
+                last_activity_at=current.last_activity_at,
+                closed=False,
             )
             self._write_meta(folder, stored)
             return stored
@@ -152,6 +191,8 @@ class EditorStore:
             "size": stored.size,
             "updated_at": stored.updated_at,
             "origin": stored.origin,
+            "last_activity_at": stored.last_activity_at,
+            "closed": stored.closed,
         }
         path = folder / "meta.json"
         path.write_text(json.dumps(payload), encoding="utf-8")
@@ -164,13 +205,16 @@ class EditorStore:
             return None
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
+            updated_at = float(payload.get("updated_at") or 0)
             return StoredFile(
                 file_id=folder.name,
                 name=safe_filename(str(payload.get("name") or "vanban.docx")),
                 version=str(payload.get("version") or "1"),
                 size=int(payload.get("size") or 0),
-                updated_at=float(payload.get("updated_at") or 0),
+                updated_at=updated_at,
                 origin=str(payload.get("origin") or ""),
+                last_activity_at=float(payload.get("last_activity_at") or updated_at),
+                closed=payload.get("closed") is True,
             )
         except (OSError, ValueError, TypeError):
             return None
