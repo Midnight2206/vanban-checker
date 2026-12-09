@@ -1162,6 +1162,54 @@
   line-height: 1.4;
 }
 
+.idle-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  background: var(--danger-soft);
+  color: var(--danger);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-settings {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.editor-settings label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.editor-num {
+  width: 5.5rem;
+  min-height: 2.25rem;
+  border-style: solid;
+  border-width: var(--border-width);
+  border-color: var(--border);
+  border-radius: var(--sheet-radius);
+  background: var(--card);
+  color: var(--foreground);
+  padding-inline: 0.6rem;
+  font-size: 1rem;
+}
+
+.editor-settings .select-field {
+  width: auto;
+  min-width: 8rem;
+  flex: 1 1 8rem;
+}
+
 .editor-frame {
   flex: 1 1 auto;
   width: 100%;
