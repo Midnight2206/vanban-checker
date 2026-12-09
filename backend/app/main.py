@@ -13,7 +13,10 @@ from fastapi.responses import Response
 from app.collabora import check_pdf
 from app.editor.routes import router as editor_router
 from app.engine.analyzer import analyze_docx_bytes
+from app.engine.collabora_client import CollaboraClientError, convert as convert_with_collabora
+from app.engine.docx_walker import convert_legacy_docx
 from app.engine.fixer import fix_docx_bytes
+from app.engine import legacy_config
 from app.engine.spelling_check import check_docx_bytes
 from app.engine.format_config import load_format_config
 from app.engine.format_report import ExtractedHeader, FormatReport, PdfCheck
@@ -54,17 +57,6 @@ def _pending_doc(prepared: PreparedUpload) -> dict | None:
     if prepared.warning is None:
         return None
     return {"converted": False, "warning": prepared.warning, "filename": prepared.name}
-
-
-def _validate_docx(file: UploadFile, content: bytes) -> None:
-    """Spelling still accepts only .docx. The other routes use prepare_office_bytes."""
-    name = (file.filename or "").lower()
-    if not name.endswith(".docx"):
-        raise HTTPException(status_code=400, detail="Chỉ hỗ trợ file định dạng .docx.")
-    if not content:
-        raise HTTPException(status_code=400, detail="File tải lên đang trống.")
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="File vượt quá giới hạn 15 MB.")
 
 
 @app.get("/health")
@@ -198,6 +190,47 @@ def _validate_docx(file: UploadFile, content: bytes) -> None:
         raise HTTPException(status_code=400, detail="File tải lên đang trống.")
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="File vượt quá giới hạn 15 MB.")
+
+
+@app.post("/api/legacy-convert")
+def api_legacy_convert(
+    file: UploadFile = File(...),
+    dry_run: bool = Form(False),
+):
+    """Convert TCVN3/VNI on a copy. Off unless config enables it. Does not normalize paragraphs."""
+    config = legacy_config.load_legacy_config()
+    if not config.enabled:
+        raise HTTPException(status_code=404, detail="Chức năng chuyển mã cũ đang tắt.")
+    content = file.file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="File tải lên đang trống.")
+    if len(content) > config.max_upload_bytes:
+        mib = config.max_upload_bytes // (1024 * 1024)
+        raise HTTPException(status_code=413, detail=f"File vượt quá giới hạn {mib} MB.")
+    name = (file.filename or "").lower()
+    try:
+        if name.endswith(".docx"):
+            office = content
+        elif name.endswith(".doc"):
+            office = convert_with_collabora(
+                content,
+                ".doc",
+                "docx",
+                config.collabora_timeout_seconds,
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Chỉ hỗ trợ file định dạng .doc hoặc .docx.")
+        result = convert_legacy_docx(office, dry_run=dry_run, config=config)
+    except CollaboraClientError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="Không đọc được file .docx.") from None
+    body = result.report.model_dump()
+    if not dry_run and result.docx_bytes is not None:
+        body["docx_base64"] = base64.b64encode(result.docx_bytes).decode("ascii")
+    return body
 
 
 @app.post("/api/spelling")
