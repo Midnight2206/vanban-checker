@@ -17,6 +17,11 @@ _READ_SECONDS = 45.0
 class CollaboraError(Exception):
     """Conversion failed or Collabora is unreachable. Carries no document text."""
 
+    def __init__(self, reason: str, status_code: int | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.status_code = status_code
+
 
 def collabora_base_url() -> str:
     return os.environ.get("COLLABORA_URL", "").strip().rstrip("/")
@@ -30,11 +35,22 @@ def _post(url: str, files: dict, timeout: httpx.Timeout) -> httpx.Response:
     return httpx.post(url, files=files, timeout=timeout, follow_redirects=False)
 
 
-def convert_office(content: bytes, target: str, filename: str) -> bytes:
-    """POST /cool/convert-to/{target}. Raises CollaboraError without the response body."""
-    if target not in {"docx", "pdf"}:
+def convert_office(
+    content: bytes,
+    target: str,
+    filename: str,
+    *,
+    timeout: httpx.Timeout | None = None,
+    base_url: str | None = None,
+) -> bytes:
+    """POST /cool/convert-to/{target}. Raises CollaboraError without the response body.
+
+    Existing callers keep the built-in timeout and COLLABORA_URL. The legacy
+    client passes both so there is still one HTTP path.
+    """
+    if target not in {"docx", "pdf", "doc"}:
         raise CollaboraError("target")
-    base = collabora_base_url()
+    base = (collabora_base_url() if base_url is None else base_url).strip().rstrip("/")
     if not base:
         raise CollaboraError("unconfigured")
     url = f"{base}/cool/convert-to/{target}"
@@ -42,21 +58,44 @@ def convert_office(content: bytes, target: str, filename: str) -> bytes:
         response = _post(
             url,
             files={"data": (filename, content, "application/octet-stream")},
-            timeout=_timeout(),
+            timeout=_timeout() if timeout is None else timeout,
         )
+    except httpx.TimeoutException as exc:
+        raise CollaboraError("timeout") from exc
     except httpx.HTTPError as exc:
         raise CollaboraError("network") from exc
     if response.status_code != 200:
-        raise CollaboraError("status")
+        raise CollaboraError("status", status_code=response.status_code)
     data = response.content
-    ceiling = MAX_UPLOAD_BYTES if target == "docx" else PDF_CHECK_MAX_BYTES
+    ceiling = PDF_CHECK_MAX_BYTES if target == "pdf" else MAX_UPLOAD_BYTES
     if len(data) > ceiling:
         raise CollaboraError("size")
     if target == "docx" and not data.startswith(b"PK"):
         raise CollaboraError("not-docx")
     if target == "pdf" and not data.startswith(b"%PDF"):
         raise CollaboraError("not-pdf")
+    if target == "doc" and not data.startswith(b"\xd0\xcf\x11\xe0"):
+        raise CollaboraError("not-doc")
     return data
+
+
+def probe_collabora(base_url: str, timeout: httpx.Timeout) -> None:
+    """GET /hosting/discovery. The body is ignored and is not logged."""
+    base = base_url.strip().rstrip("/")
+    if not base:
+        raise CollaboraError("unconfigured")
+    try:
+        response = httpx.get(
+            f"{base}/hosting/discovery",
+            timeout=timeout,
+            follow_redirects=False,
+        )
+    except httpx.TimeoutException as exc:
+        raise CollaboraError("timeout") from exc
+    except httpx.HTTPError as exc:
+        raise CollaboraError("network") from exc
+    if response.status_code != 200:
+        raise CollaboraError("status", status_code=response.status_code)
 
 
 def check_pdf(docx: bytes) -> PdfCheck:
