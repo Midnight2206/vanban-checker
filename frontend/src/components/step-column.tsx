@@ -77,7 +77,7 @@ export function StepColumn({
             <h2 id="buoc-1" className="text-base font-bold leading-snug">
               Bước 1 · Nạp văn bản
             </h2>
-            <p className="text-xs leading-snug text-muted-foreground">Tệp .docx, kéo thả hoặc dán nội dung.</p>
+            <p className="text-xs leading-snug text-muted-foreground">Tệp .doc hoặc .docx, kéo thả hoặc dán nội dung.</p>
           </div>
         </div>
 
@@ -124,14 +124,14 @@ export function StepColumn({
                 {loaded ? "Đổi tệp" : "Chọn văn bản Word"}
               </span>
               <span id="tep-trang-thai" className="mt-1 block truncate text-sm leading-snug text-muted-foreground">
-                {file ? file.name : "Kéo .docx vào đây"}
+                {file ? file.name : "Kéo .doc hoặc .docx vào đây"}
               </span>
             </span>
             <input
               id="tep-docx"
               name="file"
               type="file"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               aria-describedby="tep-trang-thai"
               className="sr-only"
               onChange={(event) => {

@@ -1,0 +1,32 @@
+# Heavy job: pulls collabora/code. Not part of the pull-request gate.
+# Run it by hand after the pinned tag or the Compose service changes.
+name: Collabora image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  collabora-image:
+    name: pull pinned CODE image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pull the pinned image
+        run: docker pull collabora/code:26.04.6.2.1
+      - name: Discovery responds inside the container
+        run: |
+          docker run -d --name code --cap-add MKNOD \
+            --security-opt seccomp=unconfined \
+            -e "DONT_GEN_SSL_CERT=1" \
+            -e "extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:logging.level=warning" \
+            -e "username=admin" \
+            -e "password=ci-only" \
+            collabora/code:26.04.6.2.1
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if docker exec code curl -fsS http://127.0.0.1:9980/hosting/discovery | head -c 200; then
+              exit 0
+            fi
+            sleep 10
+          done
+          docker logs code
+          exit 1
