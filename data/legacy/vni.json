@@ -1,0 +1,558 @@
+{
+  "license": "GNU General Public License, version 2 or later",
+  "source": {
+    "project": "UniKey",
+    "component": "vnconv",
+    "author": "Pham Kim Long",
+    "years": "1998-2002",
+    "repository": "https://github.com/vn-input/libunikey",
+    "revision": "d9d5205684266a669fdb493893ded4ff39b1afbf",
+    "file": "ukengine/data.cpp",
+    "license": "GNU General Public License, version 2 or later"
+  },
+  "omitted": [],
+  "codec": "vni",
+  "source_tables": [
+    "DoubleByteTables[VNI-WIN]",
+    "UnicodeTable"
+  ],
+  "byte_order": "low byte is the base character, high byte is the mark; the sequence is base then mark after cp1252",
+  "entries": [
+    {
+      "letter": "À",
+      "sequence": "AØ"
+    },
+    {
+      "letter": "Á",
+      "sequence": "AÙ"
+    },
+    {
+      "letter": "Â",
+      "sequence": "AÂ"
+    },
+    {
+      "letter": "Ã",
+      "sequence": "AÕ"
+    },
+    {
+      "letter": "È",
+      "sequence": "EØ"
+    },
+    {
+      "letter": "É",
+      "sequence": "EÙ"
+    },
+    {
+      "letter": "Ê",
+      "sequence": "EÂ"
+    },
+    {
+      "letter": "Ì",
+      "sequence": "Ì"
+    },
+    {
+      "letter": "Í",
+      "sequence": "Í"
+    },
+    {
+      "letter": "Ò",
+      "sequence": "OØ"
+    },
+    {
+      "letter": "Ó",
+      "sequence": "OÙ"
+    },
+    {
+      "letter": "Ô",
+      "sequence": "OÂ"
+    },
+    {
+      "letter": "Õ",
+      "sequence": "OÕ"
+    },
+    {
+      "letter": "Ù",
+      "sequence": "UØ"
+    },
+    {
+      "letter": "Ú",
+      "sequence": "UÙ"
+    },
+    {
+      "letter": "Ý",
+      "sequence": "YÙ"
+    },
+    {
+      "letter": "à",
+      "sequence": "aø"
+    },
+    {
+      "letter": "á",
+      "sequence": "aù"
+    },
+    {
+      "letter": "â",
+      "sequence": "aâ"
+    },
+    {
+      "letter": "ã",
+      "sequence": "aõ"
+    },
+    {
+      "letter": "è",
+      "sequence": "eø"
+    },
+    {
+      "letter": "é",
+      "sequence": "eù"
+    },
+    {
+      "letter": "ê",
+      "sequence": "eâ"
+    },
+    {
+      "letter": "ì",
+      "sequence": "ì"
+    },
+    {
+      "letter": "í",
+      "sequence": "í"
+    },
+    {
+      "letter": "ò",
+      "sequence": "oø"
+    },
+    {
+      "letter": "ó",
+      "sequence": "où"
+    },
+    {
+      "letter": "ô",
+      "sequence": "oâ"
+    },
+    {
+      "letter": "õ",
+      "sequence": "oõ"
+    },
+    {
+      "letter": "ù",
+      "sequence": "uø"
+    },
+    {
+      "letter": "ú",
+      "sequence": "uù"
+    },
+    {
+      "letter": "ý",
+      "sequence": "yù"
+    },
+    {
+      "letter": "Ă",
+      "sequence": "AÊ"
+    },
+    {
+      "letter": "ă",
+      "sequence": "aê"
+    },
+    {
+      "letter": "Đ",
+      "sequence": "Ñ"
+    },
+    {
+      "letter": "đ",
+      "sequence": "ñ"
+    },
+    {
+      "letter": "Ĩ",
+      "sequence": "Ó"
+    },
+    {
+      "letter": "ĩ",
+      "sequence": "ó"
+    },
+    {
+      "letter": "Ũ",
+      "sequence": "UÕ"
+    },
+    {
+      "letter": "ũ",
+      "sequence": "uõ"
+    },
+    {
+      "letter": "Ơ",
+      "sequence": "Ô"
+    },
+    {
+      "letter": "ơ",
+      "sequence": "ô"
+    },
+    {
+      "letter": "Ư",
+      "sequence": "Ö"
+    },
+    {
+      "letter": "ư",
+      "sequence": "ö"
+    },
+    {
+      "letter": "Ạ",
+      "sequence": "AÏ"
+    },
+    {
+      "letter": "ạ",
+      "sequence": "aï"
+    },
+    {
+      "letter": "Ả",
+      "sequence": "AÛ"
+    },
+    {
+      "letter": "ả",
+      "sequence": "aû"
+    },
+    {
+      "letter": "Ấ",
+      "sequence": "AÁ"
+    },
+    {
+      "letter": "ấ",
+      "sequence": "aá"
+    },
+    {
+      "letter": "Ầ",
+      "sequence": "AÀ"
+    },
+    {
+      "letter": "ầ",
+      "sequence": "aà"
+    },
+    {
+      "letter": "Ẩ",
+      "sequence": "AÅ"
+    },
+    {
+      "letter": "ẩ",
+      "sequence": "aå"
+    },
+    {
+      "letter": "Ẫ",
+      "sequence": "AÃ"
+    },
+    {
+      "letter": "ẫ",
+      "sequence": "aã"
+    },
+    {
+      "letter": "Ậ",
+      "sequence": "AÄ"
+    },
+    {
+      "letter": "ậ",
+      "sequence": "aä"
+    },
+    {
+      "letter": "Ắ",
+      "sequence": "AÉ"
+    },
+    {
+      "letter": "ắ",
+      "sequence": "aé"
+    },
+    {
+      "letter": "Ằ",
+      "sequence": "AÈ"
+    },
+    {
+      "letter": "ằ",
+      "sequence": "aè"
+    },
+    {
+      "letter": "Ẳ",
+      "sequence": "AÚ"
+    },
+    {
+      "letter": "ẳ",
+      "sequence": "aú"
+    },
+    {
+      "letter": "Ẵ",
+      "sequence": "AÜ"
+    },
+    {
+      "letter": "ẵ",
+      "sequence": "aü"
+    },
+    {
+      "letter": "Ặ",
+      "sequence": "AË"
+    },
+    {
+      "letter": "ặ",
+      "sequence": "aë"
+    },
+    {
+      "letter": "Ẹ",
+      "sequence": "EÏ"
+    },
+    {
+      "letter": "ẹ",
+      "sequence": "eï"
+    },
+    {
+      "letter": "Ẻ",
+      "sequence": "EÛ"
+    },
+    {
+      "letter": "ẻ",
+      "sequence": "eû"
+    },
+    {
+      "letter": "Ẽ",
+      "sequence": "EÕ"
+    },
+    {
+      "letter": "ẽ",
+      "sequence": "eõ"
+    },
+    {
+      "letter": "Ế",
+      "sequence": "EÁ"
+    },
+    {
+      "letter": "ế",
+      "sequence": "eá"
+    },
+    {
+      "letter": "Ề",
+      "sequence": "EÀ"
+    },
+    {
+      "letter": "ề",
+      "sequence": "eà"
+    },
+    {
+      "letter": "Ể",
+      "sequence": "EÅ"
+    },
+    {
+      "letter": "ể",
+      "sequence": "eå"
+    },
+    {
+      "letter": "Ễ",
+      "sequence": "EÃ"
+    },
+    {
+      "letter": "ễ",
+      "sequence": "eã"
+    },
+    {
+      "letter": "Ệ",
+      "sequence": "EÄ"
+    },
+    {
+      "letter": "ệ",
+      "sequence": "eä"
+    },
+    {
+      "letter": "Ỉ",
+      "sequence": "Æ"
+    },
+    {
+      "letter": "ỉ",
+      "sequence": "æ"
+    },
+    {
+      "letter": "Ị",
+      "sequence": "Ò"
+    },
+    {
+      "letter": "ị",
+      "sequence": "ò"
+    },
+    {
+      "letter": "Ọ",
+      "sequence": "OÏ"
+    },
+    {
+      "letter": "ọ",
+      "sequence": "oï"
+    },
+    {
+      "letter": "Ỏ",
+      "sequence": "OÛ"
+    },
+    {
+      "letter": "ỏ",
+      "sequence": "oû"
+    },
+    {
+      "letter": "Ố",
+      "sequence": "OÁ"
+    },
+    {
+      "letter": "ố",
+      "sequence": "oá"
+    },
+    {
+      "letter": "Ồ",
+      "sequence": "OÀ"
+    },
+    {
+      "letter": "ồ",
+      "sequence": "oà"
+    },
+    {
+      "letter": "Ổ",
+      "sequence": "OÅ"
+    },
+    {
+      "letter": "ổ",
+      "sequence": "oå"
+    },
+    {
+      "letter": "Ỗ",
+      "sequence": "OÃ"
+    },
+    {
+      "letter": "ỗ",
+      "sequence": "oã"
+    },
+    {
+      "letter": "Ộ",
+      "sequence": "OÄ"
+    },
+    {
+      "letter": "ộ",
+      "sequence": "oä"
+    },
+    {
+      "letter": "Ớ",
+      "sequence": "ÔÙ"
+    },
+    {
+      "letter": "ớ",
+      "sequence": "ôù"
+    },
+    {
+      "letter": "Ờ",
+      "sequence": "ÔØ"
+    },
+    {
+      "letter": "ờ",
+      "sequence": "ôø"
+    },
+    {
+      "letter": "Ở",
+      "sequence": "ÔÛ"
+    },
+    {
+      "letter": "ở",
+      "sequence": "ôû"
+    },
+    {
+      "letter": "Ỡ",
+      "sequence": "ÔÕ"
+    },
+    {
+      "letter": "ỡ",
+      "sequence": "ôõ"
+    },
+    {
+      "letter": "Ợ",
+      "sequence": "ÔÏ"
+    },
+    {
+      "letter": "ợ",
+      "sequence": "ôï"
+    },
+    {
+      "letter": "Ụ",
+      "sequence": "UÏ"
+    },
+    {
+      "letter": "ụ",
+      "sequence": "uï"
+    },
+    {
+      "letter": "Ủ",
+      "sequence": "UÛ"
+    },
+    {
+      "letter": "ủ",
+      "sequence": "uû"
+    },
+    {
+      "letter": "Ứ",
+      "sequence": "ÖÙ"
+    },
+    {
+      "letter": "ứ",
+      "sequence": "öù"
+    },
+    {
+      "letter": "Ừ",
+      "sequence": "ÖØ"
+    },
+    {
+      "letter": "ừ",
+      "sequence": "öø"
+    },
+    {
+      "letter": "Ử",
+      "sequence": "ÖÛ"
+    },
+    {
+      "letter": "ử",
+      "sequence": "öû"
+    },
+    {
+      "letter": "Ữ",
+      "sequence": "ÖÕ"
+    },
+    {
+      "letter": "ữ",
+      "sequence": "öõ"
+    },
+    {
+      "letter": "Ự",
+      "sequence": "ÖÏ"
+    },
+    {
+      "letter": "ự",
+      "sequence": "öï"
+    },
+    {
+      "letter": "Ỳ",
+      "sequence": "YØ"
+    },
+    {
+      "letter": "ỳ",
+      "sequence": "yø"
+    },
+    {
+      "letter": "Ỵ",
+      "sequence": "Î"
+    },
+    {
+      "letter": "ỵ",
+      "sequence": "î"
+    },
+    {
+      "letter": "Ỷ",
+      "sequence": "YÛ"
+    },
+    {
+      "letter": "ỷ",
+      "sequence": "yû"
+    },
+    {
+      "letter": "Ỹ",
+      "sequence": "YÕ"
+    },
+    {
+      "letter": "ỹ",
+      "sequence": "yõ"
+    }
+  ]
+}

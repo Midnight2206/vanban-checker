@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app ./app
 COPY data/spelling/vi-admin ./data/spelling/vi-admin
+COPY data/legacy ./data/legacy
 
 RUN useradd --create-home --uid 10001 appuser
 USER appuser

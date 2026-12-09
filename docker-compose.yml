@@ -17,6 +17,8 @@ services:
             - .pytest_cache/
         - action: rebuild
           path: ./data/spelling
+        - action: rebuild
+          path: ./data/legacy
     environment:
       CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-4100},http://127.0.0.1:${FRONTEND_PORT:-4100}
       COLLABORA_URL: http://collabora:9980
