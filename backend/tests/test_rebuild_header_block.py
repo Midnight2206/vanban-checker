@@ -111,7 +111,7 @@ def test_symbol_or_date_inside_block_blocks_rebuild(extra: str):
 def test_four_line_block_becomes_borderless_table():
     config = _config()
     doc = Document()
-    _four_lines(doc, config)
+    _four_lines(doc, config, unit_size=13)
 
     result = rebuild_header_block(doc, config)
 
@@ -141,10 +141,16 @@ def test_four_line_block_becomes_borderless_table():
     assert right[1].runs[0].bold is True
     assert right[0].runs[0].font.size.pt == pytest.approx(config.national_name_pt)
     assert right[0].runs[0].font.name == config.font_name
-    assert _has_bottom_rule(left[1])
-    assert _has_bottom_rule(right[1])
     assert not _has_bottom_rule(left[0])
+    assert not _has_bottom_rule(left[1])
     assert not _has_bottom_rule(right[0])
+    assert not _has_bottom_rule(right[1])
+    assert left[1]._p.xpath(".//w:u") == []
+    assert right[1]._p.xpath(".//w:u") == []
+    assert left[0]._p.xpath(".//w:drawing") == []
+    assert right[0]._p.xpath(".//w:drawing") == []
+    assert left[1]._p.xpath(".//w:drawing") != []
+    assert right[1]._p.xpath(".//w:drawing") != []
     assert result.extracted.supervising_agency == _SUPERVISING
     assert result.extracted.unit_name == _UNIT
 

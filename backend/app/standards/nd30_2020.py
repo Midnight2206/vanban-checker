@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.standards.base import ComponentFormat, DocumentStandard, MarginRule, PageNumberRule
+from app.standards.base import ComponentFormat, DocumentStandard, MarginRule, PageNumberRule, RuleLine
 
 _APPENDIX = "Phụ lục I, Nghị định 30/2020/NĐ-CP"
 
@@ -128,6 +128,33 @@ ND30_2020 = DocumentStandard(
         italic=False,
         alignment=None,
         reference=f"{_APPENDIX}, Mục 7.đ và Mục V",
+    ),
+    # Mục 1.b: đường kẻ ngang, nét liền, dài bằng dòng chữ tiêu ngữ.
+    # Mục 2.b names 1/3 to 1/2 and "cân đối". It does not name one length.
+    # The fixer draws the lower bound the clause already states.
+    # Mục 5.b gives the same range under the abstract of a document type.
+    # The công văn sentence in that point does not give a line.
+    # None of these points states a stroke weight, so none is stored.
+    motto_rule=RuleLine(
+        length_ratio_min=1.0,
+        length_ratio_max=1.0,
+        length_ratio_fix=1.0,
+        centered=True,
+        reference=f"{_APPENDIX}, Mục 1.b",
+    ),
+    issuing_agency_rule=RuleLine(
+        length_ratio_min=1 / 3,
+        length_ratio_max=1 / 2,
+        length_ratio_fix=1 / 3,
+        centered=True,
+        reference=f"{_APPENDIX}, Mục 2.b",
+    ),
+    abstract_rule=RuleLine(
+        length_ratio_min=1 / 3,
+        length_ratio_max=1 / 2,
+        length_ratio_fix=1 / 3,
+        centered=True,
+        reference=f"{_APPENDIX}, Mục 5.b",
     ),
     # Mục I khoản 7: đánh từ số 1, chữ số Ả Rập, 13–14, đứng, canh giữa phần lề trên,
     # không hiển thị số trang thứ nhất. Mục V cột mẫu dùng 14, nằm trong khoảng đó.

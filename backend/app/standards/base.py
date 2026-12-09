@@ -37,6 +37,27 @@ class ComponentFormat:
 
 
 @dataclass(frozen=True)
+class RuleLine:
+    """A drawing-shape rule under one component.
+
+    Length is a fraction of that component's text. ``centered`` places the
+    shorter line on the same horizontal center as the text. ``approximate_tolerance``
+    is a tool band for a clause that says "khoảng" and gives no second bound.
+    None means the clause's minimum and maximum are the whole range.
+
+    The appendix does not give a stroke weight. This type has no millimetre for one.
+    """
+
+    length_ratio_min: float
+    length_ratio_max: float
+    length_ratio_fix: float
+    centered: bool
+    reference: str
+    approximate: bool = False
+    approximate_tolerance: float | None = None
+
+
+@dataclass(frozen=True)
 class PageNumberRule:
     """Where the page number sits. ``None`` on a standard means that standard does not check it.
 
@@ -108,3 +129,7 @@ class DocumentStandard:
     line_spacing_reference: str = ""
     # None until this standard cites a page-number clause. The engine must not borrow another pack's rule.
     page_number: PageNumberRule | None = None
+    # None means this pack has not encoded that line. The engine must not invent one.
+    motto_rule: RuleLine | None = None
+    issuing_agency_rule: RuleLine | None = None
+    abstract_rule: RuleLine | None = None

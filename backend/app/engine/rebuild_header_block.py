@@ -16,6 +16,7 @@ from docx.shared import Pt
 from app.engine.format_config import FormatConfig
 from app.engine.format_report import AppliedChange, ExtractedHeader
 from app.engine.roles import DATE_PATTERN, ParagraphRole, classify_paragraphs, component_ids_in_text
+from app.engine.rule_lines import ensure_rule_line
 from app.standards import get_standard
 
 _KEEP_WARNING = "Giữ nguyên khối quốc hiệu."
@@ -79,7 +80,7 @@ def _rebuild_paragraph_range(doc, config, standard, roles, top_indexes, sub_inde
         return _kept(extracted, _SCORE_BLOCKED)
 
     plain, bold = _agency_pair(paragraphs, config, standard, skip_ids)
-    _replace_paragraphs(doc, paragraphs, config, plain, bold)
+    _replace_paragraphs(doc, paragraphs, config, standard, plain, bold)
     return HeaderRebuild(
         confidence=_SCORE_REBUILD,
         rebuilt=True,
@@ -99,7 +100,7 @@ def _rebuild_from_table(doc, config, standard, table_paragraphs, extracted):
     if blocked or pair is None:
         return _kept(extracted, _SCORE_BLOCKED)
     plain, bold = pair
-    new_table = _build_table(doc, config, plain, bold)
+    new_table = _build_table(doc, config, standard, plain, bold)
     old = doc.tables[0]._tbl
     old.addprevious(new_table._tbl)
     parent = old.getparent()
@@ -177,8 +178,8 @@ def _range_blocked(doc, roles, standard, start: int, last: int) -> bool:
     return False
 
 
-def _replace_paragraphs(doc, paragraphs, config, plain, bold) -> None:
-    table = _build_table(doc, config, plain, bold)
+def _replace_paragraphs(doc, paragraphs, config, standard, plain, bold) -> None:
+    table = _build_table(doc, config, standard, plain, bold)
     paragraphs[0]._element.addprevious(table._tbl)
     for paragraph in paragraphs:
         element = paragraph._element
@@ -187,49 +188,68 @@ def _replace_paragraphs(doc, paragraphs, config, plain, bold) -> None:
             parent.remove(element)
 
 
-def _build_table(doc, config: FormatConfig, plain, bold):
+def _build_table(doc, config: FormatConfig, standard, plain, bold):
     table = doc.add_table(rows=1, cols=2)
     _nil_borders(table)
     _write_line(
+        doc,
         table.cell(0, 0).paragraphs[0],
         plain.text.strip(),
         font_name=config.font_name,
         size_pt=config.supervising_pt,
         source_size=_source_size(plain),
         bold=False,
-        underline=False,
+        standard=standard,
+        rule_component=None,
     )
     _write_line(
+        doc,
         table.cell(0, 0).add_paragraph(),
         bold.text.strip().upper(),
         font_name=config.font_name,
         size_pt=config.unit_pt,
         source_size=_source_size(bold),
         bold=True,
-        underline=True,
+        standard=standard,
+        rule_component="issuing_agency",
     )
     _write_line(
+        doc,
         table.cell(0, 1).paragraphs[0],
         config.motto_top,
         font_name=config.font_name,
         size_pt=config.national_name_pt,
         source_size=None,
         bold=True,
-        underline=False,
+        standard=standard,
+        rule_component=None,
     )
     _write_line(
+        doc,
         table.cell(0, 1).add_paragraph(),
         config.motto_sub,
         font_name=config.font_name,
         size_pt=config.national_motto_pt,
         source_size=None,
         bold=True,
-        underline=True,
+        standard=standard,
+        rule_component="national_motto",
     )
     return table
 
 
-def _write_line(paragraph, text: str, *, font_name: str, size_pt: float | None, source_size, bold: bool, underline: bool) -> None:
+def _write_line(
+    doc,
+    paragraph,
+    text: str,
+    *,
+    font_name: str,
+    size_pt: float | None,
+    source_size,
+    bold: bool,
+    standard,
+    rule_component: str | None,
+) -> None:
     paragraph.text = text
     run = paragraph.runs[0]
     run.bold = bold
@@ -245,8 +265,8 @@ def _write_line(paragraph, text: str, *, font_name: str, size_pt: float | None, 
         run.font.size = Pt(size_pt)
     elif source_size is not None:
         run.font.size = source_size
-    if underline:
-        _bottom_rule(paragraph)
+    if rule_component is not None:
+        ensure_rule_line(doc, paragraph, standard, rule_component)
 
 
 def _nil_borders(table) -> None:
@@ -266,26 +286,6 @@ def _nil_borders(table) -> None:
         element.set(qn("w:color"), "auto")
         borders.append(element)
     tbl_pr.append(borders)
-
-
-def _bottom_rule(paragraph) -> None:
-    """Paragraph bottom border, not a character underline.
-
-    ``sz`` is a stroke weight so the rule is visible. It is not the TT68
-    underline ratio: that pack stores a range and has no single target.
-    """
-    p_pr = paragraph._p.get_or_add_pPr()
-    existing = p_pr.find(qn("w:pBdr"))
-    if existing is not None:
-        p_pr.remove(existing)
-    border = OxmlElement("w:pBdr")
-    bottom = OxmlElement("w:bottom")
-    bottom.set(qn("w:val"), "single")
-    bottom.set(qn("w:sz"), "4")
-    bottom.set(qn("w:space"), "1")
-    bottom.set(qn("w:color"), "auto")
-    border.append(bottom)
-    p_pr.append(border)
 
 
 def _source_size(paragraph):

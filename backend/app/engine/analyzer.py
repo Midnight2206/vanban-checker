@@ -9,6 +9,7 @@ from docx.oxml.ns import qn
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
 from app.engine.pagination import read_pagination
+from app.engine.rule_lines import rule_line_findings
 from app.engine.spelling_check import check_paragraphs
 from app.engine.roles import (
     DATE_PATTERN,
@@ -986,6 +987,23 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                 section_index=1 if doc.sections else None,
                 component=component_id,
             )
+
+    for finding in rule_line_findings(doc, standard):
+        add_issue(
+            rule_id="rule_line",
+            category="component",
+            severity="error",
+            title=finding.title,
+            message=finding.message,
+            location=finding.location,
+            current_value=finding.current_value,
+            expected_value=finding.expected_value,
+            reference=finding.reference,
+            auto_fixable=finding.auto_fixable,
+            paragraph_index=finding.paragraph_index,
+            section_index=section_for.get(finding.paragraph_index) if finding.paragraph_index else None,
+            component=finding.component,
+        )
 
     pages, sections, pagination = read_pagination(doc)
     rule = standard.page_number
