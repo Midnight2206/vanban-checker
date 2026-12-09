@@ -46,7 +46,7 @@ def normalize_paragraphs(doc, config: FormatConfig) -> list[AppliedChange]:
             continue
         if index >= len(roles) or roles[index] != ParagraphRole.BODY or _has_numbering(paragraph):
             continue
-        removed = _strip_leading_indent(paragraph)
+        removed = strip_leading_indent(paragraph)
         paragraph.paragraph_format.first_line_indent = Mm(config.indent_mm)
         paragraph.paragraph_format.left_indent = Mm(0)
         if removed:
@@ -79,7 +79,7 @@ def _has_mid_line_tab(paragraph) -> bool:
     return "\t" in text[index:]
 
 
-def _strip_leading_indent(paragraph) -> bool:
+def strip_leading_indent(paragraph) -> bool:
     """Drop spaces and tabs before the first visible character. Leave later tabs."""
     removed = False
     for run in paragraph.runs:
