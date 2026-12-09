@@ -1,0 +1,557 @@
+{
+  "license": "GNU General Public License, version 2 or later",
+  "source": {
+    "project": "UniKey",
+    "component": "vnconv",
+    "author": "Pham Kim Long",
+    "years": "1998-2002",
+    "repository": "https://github.com/vn-input/libunikey",
+    "revision": "d9d5205684266a669fdb493893ded4ff39b1afbf",
+    "file": "ukengine/data.cpp",
+    "license": "GNU General Public License, version 2 or later"
+  },
+  "omitted": [],
+  "codec": "tcvn3",
+  "source_tables": [
+    "SingleByteTables[TCVN3]",
+    "UnicodeTable"
+  ],
+  "entries": [
+    {
+      "letter": "À",
+      "byte": 181
+    },
+    {
+      "letter": "Á",
+      "byte": 184
+    },
+    {
+      "letter": "Â",
+      "byte": 162
+    },
+    {
+      "letter": "Ã",
+      "byte": 183
+    },
+    {
+      "letter": "È",
+      "byte": 204
+    },
+    {
+      "letter": "É",
+      "byte": 208
+    },
+    {
+      "letter": "Ê",
+      "byte": 163
+    },
+    {
+      "letter": "Ì",
+      "byte": 215
+    },
+    {
+      "letter": "Í",
+      "byte": 221
+    },
+    {
+      "letter": "Ò",
+      "byte": 223
+    },
+    {
+      "letter": "Ó",
+      "byte": 227
+    },
+    {
+      "letter": "Ô",
+      "byte": 164
+    },
+    {
+      "letter": "Õ",
+      "byte": 226
+    },
+    {
+      "letter": "Ù",
+      "byte": 239
+    },
+    {
+      "letter": "Ú",
+      "byte": 243
+    },
+    {
+      "letter": "Ý",
+      "byte": 253
+    },
+    {
+      "letter": "à",
+      "byte": 181
+    },
+    {
+      "letter": "á",
+      "byte": 184
+    },
+    {
+      "letter": "â",
+      "byte": 169
+    },
+    {
+      "letter": "ã",
+      "byte": 183
+    },
+    {
+      "letter": "è",
+      "byte": 204
+    },
+    {
+      "letter": "é",
+      "byte": 208
+    },
+    {
+      "letter": "ê",
+      "byte": 170
+    },
+    {
+      "letter": "ì",
+      "byte": 215
+    },
+    {
+      "letter": "í",
+      "byte": 221
+    },
+    {
+      "letter": "ò",
+      "byte": 223
+    },
+    {
+      "letter": "ó",
+      "byte": 227
+    },
+    {
+      "letter": "ô",
+      "byte": 171
+    },
+    {
+      "letter": "õ",
+      "byte": 226
+    },
+    {
+      "letter": "ù",
+      "byte": 239
+    },
+    {
+      "letter": "ú",
+      "byte": 243
+    },
+    {
+      "letter": "ý",
+      "byte": 253
+    },
+    {
+      "letter": "Ă",
+      "byte": 161
+    },
+    {
+      "letter": "ă",
+      "byte": 168
+    },
+    {
+      "letter": "Đ",
+      "byte": 167
+    },
+    {
+      "letter": "đ",
+      "byte": 174
+    },
+    {
+      "letter": "Ĩ",
+      "byte": 220
+    },
+    {
+      "letter": "ĩ",
+      "byte": 220
+    },
+    {
+      "letter": "Ũ",
+      "byte": 242
+    },
+    {
+      "letter": "ũ",
+      "byte": 242
+    },
+    {
+      "letter": "Ơ",
+      "byte": 165
+    },
+    {
+      "letter": "ơ",
+      "byte": 172
+    },
+    {
+      "letter": "Ư",
+      "byte": 166
+    },
+    {
+      "letter": "ư",
+      "byte": 173
+    },
+    {
+      "letter": "Ạ",
+      "byte": 185
+    },
+    {
+      "letter": "ạ",
+      "byte": 185
+    },
+    {
+      "letter": "Ả",
+      "byte": 182
+    },
+    {
+      "letter": "ả",
+      "byte": 182
+    },
+    {
+      "letter": "Ấ",
+      "byte": 202
+    },
+    {
+      "letter": "ấ",
+      "byte": 202
+    },
+    {
+      "letter": "Ầ",
+      "byte": 199
+    },
+    {
+      "letter": "ầ",
+      "byte": 199
+    },
+    {
+      "letter": "Ẩ",
+      "byte": 200
+    },
+    {
+      "letter": "ẩ",
+      "byte": 200
+    },
+    {
+      "letter": "Ẫ",
+      "byte": 201
+    },
+    {
+      "letter": "ẫ",
+      "byte": 201
+    },
+    {
+      "letter": "Ậ",
+      "byte": 203
+    },
+    {
+      "letter": "ậ",
+      "byte": 203
+    },
+    {
+      "letter": "Ắ",
+      "byte": 190
+    },
+    {
+      "letter": "ắ",
+      "byte": 190
+    },
+    {
+      "letter": "Ằ",
+      "byte": 187
+    },
+    {
+      "letter": "ằ",
+      "byte": 187
+    },
+    {
+      "letter": "Ẳ",
+      "byte": 188
+    },
+    {
+      "letter": "ẳ",
+      "byte": 188
+    },
+    {
+      "letter": "Ẵ",
+      "byte": 189
+    },
+    {
+      "letter": "ẵ",
+      "byte": 189
+    },
+    {
+      "letter": "Ặ",
+      "byte": 198
+    },
+    {
+      "letter": "ặ",
+      "byte": 198
+    },
+    {
+      "letter": "Ẹ",
+      "byte": 209
+    },
+    {
+      "letter": "ẹ",
+      "byte": 209
+    },
+    {
+      "letter": "Ẻ",
+      "byte": 206
+    },
+    {
+      "letter": "ẻ",
+      "byte": 206
+    },
+    {
+      "letter": "Ẽ",
+      "byte": 207
+    },
+    {
+      "letter": "ẽ",
+      "byte": 207
+    },
+    {
+      "letter": "Ế",
+      "byte": 213
+    },
+    {
+      "letter": "ế",
+      "byte": 213
+    },
+    {
+      "letter": "Ề",
+      "byte": 210
+    },
+    {
+      "letter": "ề",
+      "byte": 210
+    },
+    {
+      "letter": "Ể",
+      "byte": 211
+    },
+    {
+      "letter": "ể",
+      "byte": 211
+    },
+    {
+      "letter": "Ễ",
+      "byte": 212
+    },
+    {
+      "letter": "ễ",
+      "byte": 212
+    },
+    {
+      "letter": "Ệ",
+      "byte": 214
+    },
+    {
+      "letter": "ệ",
+      "byte": 214
+    },
+    {
+      "letter": "Ỉ",
+      "byte": 216
+    },
+    {
+      "letter": "ỉ",
+      "byte": 216
+    },
+    {
+      "letter": "Ị",
+      "byte": 222
+    },
+    {
+      "letter": "ị",
+      "byte": 222
+    },
+    {
+      "letter": "Ọ",
+      "byte": 228
+    },
+    {
+      "letter": "ọ",
+      "byte": 228
+    },
+    {
+      "letter": "Ỏ",
+      "byte": 225
+    },
+    {
+      "letter": "ỏ",
+      "byte": 225
+    },
+    {
+      "letter": "Ố",
+      "byte": 232
+    },
+    {
+      "letter": "ố",
+      "byte": 232
+    },
+    {
+      "letter": "Ồ",
+      "byte": 229
+    },
+    {
+      "letter": "ồ",
+      "byte": 229
+    },
+    {
+      "letter": "Ổ",
+      "byte": 230
+    },
+    {
+      "letter": "ổ",
+      "byte": 230
+    },
+    {
+      "letter": "Ỗ",
+      "byte": 231
+    },
+    {
+      "letter": "ỗ",
+      "byte": 231
+    },
+    {
+      "letter": "Ộ",
+      "byte": 233
+    },
+    {
+      "letter": "ộ",
+      "byte": 233
+    },
+    {
+      "letter": "Ớ",
+      "byte": 237
+    },
+    {
+      "letter": "ớ",
+      "byte": 237
+    },
+    {
+      "letter": "Ờ",
+      "byte": 234
+    },
+    {
+      "letter": "ờ",
+      "byte": 234
+    },
+    {
+      "letter": "Ở",
+      "byte": 235
+    },
+    {
+      "letter": "ở",
+      "byte": 235
+    },
+    {
+      "letter": "Ỡ",
+      "byte": 236
+    },
+    {
+      "letter": "ỡ",
+      "byte": 236
+    },
+    {
+      "letter": "Ợ",
+      "byte": 238
+    },
+    {
+      "letter": "ợ",
+      "byte": 238
+    },
+    {
+      "letter": "Ụ",
+      "byte": 244
+    },
+    {
+      "letter": "ụ",
+      "byte": 244
+    },
+    {
+      "letter": "Ủ",
+      "byte": 241
+    },
+    {
+      "letter": "ủ",
+      "byte": 241
+    },
+    {
+      "letter": "Ứ",
+      "byte": 248
+    },
+    {
+      "letter": "ứ",
+      "byte": 248
+    },
+    {
+      "letter": "Ừ",
+      "byte": 245
+    },
+    {
+      "letter": "ừ",
+      "byte": 245
+    },
+    {
+      "letter": "Ử",
+      "byte": 246
+    },
+    {
+      "letter": "ử",
+      "byte": 246
+    },
+    {
+      "letter": "Ữ",
+      "byte": 247
+    },
+    {
+      "letter": "ữ",
+      "byte": 247
+    },
+    {
+      "letter": "Ự",
+      "byte": 249
+    },
+    {
+      "letter": "ự",
+      "byte": 249
+    },
+    {
+      "letter": "Ỳ",
+      "byte": 250
+    },
+    {
+      "letter": "ỳ",
+      "byte": 250
+    },
+    {
+      "letter": "Ỵ",
+      "byte": 254
+    },
+    {
+      "letter": "ỵ",
+      "byte": 254
+    },
+    {
+      "letter": "Ỷ",
+      "byte": 251
+    },
+    {
+      "letter": "ỷ",
+      "byte": 251
+    },
+    {
+      "letter": "Ỹ",
+      "byte": 252
+    },
+    {
+      "letter": "ỹ",
+      "byte": 252
+    }
+  ]
+}

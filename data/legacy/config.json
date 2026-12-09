@@ -1,0 +1,18 @@
+{
+  "enabled": false,
+  "destination_font": "Times New Roman",
+  "heuristic_threshold": 1,
+  "heuristic_chars": "µ¸¹ÊÕ",
+  "codecs": {
+    "tcvn3": true,
+    "vni": true
+  },
+  "collabora_url": "",
+  "collabora_timeout_seconds": 45,
+  "collabora_connect_seconds": 2,
+  "collabora_retries": 2,
+  "collabora_backoff_seconds": 0.2,
+  "max_upload_bytes": 15728640,
+  "max_concurrency": 2,
+  "performance_budget_seconds": 30
+}
