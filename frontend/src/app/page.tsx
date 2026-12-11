@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Download } from "lucide-react";
-import { DocumentPreview } from "@/components/document-preview";
-import { readDocxPreview, type DocPreview } from "@/lib/read-docx";
+import { WordPages, type OfficePage } from "@/components/word-pages";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000";
 const countFormat = new Intl.NumberFormat("vi-VN");
@@ -105,12 +104,11 @@ export default function HomePage() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [category, setCategory] = useState<string>("all");
-  const [selectedRules, setSelectedRules] = useState<Set<string>>(new Set());
   const [analyzing, setAnalyzing] = useState(false);
   const [fixing, setFixing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [dragOver, setDragOver] = useState(false);
-  const [preview, setPreview] = useState<DocPreview | null>(null);
+  const [preview, setPreview] = useState<OfficePage[] | null>(null);
   const [previewState, setPreviewState] = useState<"idle" | "reading" | "ready" | "error">("idle");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<"spot" | "issue" | null>(null);
@@ -148,10 +146,6 @@ export default function HomePage() {
         throw new Error(data?.detail || "Không phân tích được văn bản.");
       }
       setResult(data);
-      const fixableRules = new Set<string>(
-        (data.issues as IssueItem[]).filter((i) => i.auto_fixable).map((i) => i.rule_id),
-      );
-      setSelectedRules(fixableRules);
       setCategory("all");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Đã xảy ra lỗi khi kiểm tra.");
@@ -191,12 +185,19 @@ export default function HomePage() {
     }
     let cancel = false;
     setPreviewState("reading");
-    file
-      .arrayBuffer()
-      .then((buffer) => readDocxPreview(buffer))
-      .then((doc) => {
+    const form = new FormData();
+    form.append("file", file);
+    fetch(`${API_BASE}/api/preview`, { method: "POST", body: form })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !Array.isArray(data?.pages) || data.pages.length === 0) {
+          throw new Error(data?.detail || "Không đọc được nội dung tệp.");
+        }
+        return data.pages as OfficePage[];
+      })
+      .then((pages) => {
         if (cancel) return;
-        setPreview(doc);
+        setPreview(pages);
         setPreviewState("ready");
       })
       .catch(() => {
@@ -247,7 +248,7 @@ export default function HomePage() {
       const form = new FormData();
       form.append("file", file);
       form.append("standard_id", standardId);
-      form.append("rules", Array.from(selectedRules).join(","));
+      form.append("rules", "");
       const res = await fetch(`${API_BASE}/api/fix`, { method: "POST", body: form });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -273,32 +274,6 @@ export default function HomePage() {
     if (category === "all") return result.issues;
     return result.issues.filter((i) => i.category === category);
   }, [result, category]);
-
-  const uniqueFixableRules = useMemo(() => {
-    if (!result) return [];
-    const map = new Map<string, string>();
-    for (const issue of result.issues) {
-      if (issue.auto_fixable && !map.has(issue.rule_id)) {
-        map.set(issue.rule_id, issue.title);
-      }
-    }
-    return Array.from(map.entries());
-  }, [result]);
-
-  function toggleRule(ruleId: string) {
-    setSelectedRules((prev) => {
-      const next = new Set(prev);
-      if (next.has(ruleId)) next.delete(ruleId);
-      else next.add(ruleId);
-      return next;
-    });
-  }
-
-  function chooseFromDocument(id: string) {
-    if (result && !filteredIssues.some((issue) => issue.id === id)) setCategory("all");
-    setSelectedId(id);
-    setFocusTarget("issue");
-  }
 
   const liveStatus = analyzing
     ? "Đang kiểm tra…"
@@ -418,11 +393,11 @@ export default function HomePage() {
               <p className="mb-1 text-sm leading-snug text-warning">Chỉ đổi định dạng, không đổi chữ.</p>
               <button
                 type="button"
-                disabled={!result || result.summary.total_issues === 0 || fixing || selectedRules.size === 0}
+                disabled={!result || result.summary.total_issues === 0 || fixing}
                 onClick={() => void handleFixAndDownload()}
-                className="btn-primary lg:w-auto lg:min-w-44"
+                className="btn-primary"
               >
-                <Download className="h-4 w-4" aria-hidden />
+                <Download className="h-3.5 w-3.5" aria-hidden />
                 {fixing ? "Đang sửa…" : "Sửa và tải về"}
               </button>
             </div>
@@ -436,16 +411,7 @@ export default function HomePage() {
                   Không đọc được nội dung tệp.
                 </p>
               ) : null}
-              {preview ? (
-                <DocumentPreview
-                  preview={preview}
-                  issues={result?.issues ?? []}
-                  pages={result?.pages ?? []}
-                  sections={result?.sections ?? []}
-                  selectedIssueId={selectedId}
-                  onPickIssue={chooseFromDocument}
-                />
-              ) : null}
+              {preview ? <WordPages pages={preview} /> : null}
             </div>
 
             <div ref={issuePaneRef} className="pane pane-issues sheet">
@@ -467,26 +433,7 @@ export default function HomePage() {
               ) : null}
               {result && result.summary.total_issues > 0 ? (
                 <>
-                  {uniqueFixableRules.length > 0 ? (
-                    <ul className="flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain border-b border-border px-3 py-3">
-                      {uniqueFixableRules.map(([ruleId, title]) => {
-                        const active = selectedRules.has(ruleId);
-                        return (
-                          <li key={ruleId} className="shrink-0">
-                            <label
-                              className={`hit inline-flex items-center gap-2 border px-3 text-sm leading-snug ${
-                                active ? "border-primary bg-primary-soft text-foreground" : "border-border bg-card text-foreground"
-                              }`}
-                            >
-                              <input type="checkbox" checked={active} onChange={() => toggleRule(ruleId)} />
-                              {title}
-                            </label>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : null}
-                  <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain border-b border-border px-2">
+                  <div className="flex min-w-0 flex-wrap gap-1 border-b border-border px-2">
                     {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
                       const active = category === key;
                       return (
@@ -495,7 +442,7 @@ export default function HomePage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setCategory(key)}
-                          className={`hit shrink-0 cursor-pointer border-b-2 bg-transparent px-3 text-sm font-medium leading-snug ${
+                          className={`inline-flex h-7 shrink-0 cursor-pointer items-center border-b-2 bg-transparent px-3 text-[0.8125rem] font-medium leading-snug ${
                             active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                           }`}
                         >
@@ -523,30 +470,30 @@ export default function HomePage() {
                                 className={`w-1 shrink-0 ${issue.severity === "error" ? "bg-danger" : "bg-warning"}`}
                                 aria-hidden
                               />
-                              <span className="min-w-0 flex-1 px-3 py-1.5">
+                              <span className="min-w-0 flex-1 px-2.5 py-1">
                                 <span className="flex items-start gap-2">
                                   {issue.severity === "error" ? (
-                                    <AlertCircle className="mt-1 h-4 w-4 shrink-0 text-danger" aria-hidden />
+                                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" aria-hidden />
                                   ) : (
-                                    <AlertTriangle className="mt-1 h-4 w-4 shrink-0 text-warning" aria-hidden />
+                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
                                   )}
                                   <span className="min-w-0">
-                                    <span className="block text-pretty text-sm font-semibold leading-snug">
+                                    <span className="block text-pretty text-[0.8125rem] font-semibold leading-snug">
                                       <span className="sr-only">{issue.severity === "error" ? "Lỗi. " : "Cảnh báo. "}</span>
                                       {issue.title}
                                     </span>
-                                    <span className="block text-pretty text-sm leading-snug text-muted-foreground">{issue.message}</span>
-                                    <span className="mt-1 block text-sm leading-snug">{issue.location}</span>
+                                    <span className="block text-pretty text-[0.8125rem] leading-snug text-muted-foreground">{issue.message}</span>
+                                    <span className="mt-1 block text-[0.8125rem] leading-snug">{issue.location}</span>
                                   </span>
                                 </span>
-                                <span className="mt-3 grid gap-2 text-sm leading-snug sm:grid-cols-2">
+                                <span className="mt-1.5 grid min-w-0 gap-2 text-[0.8125rem] leading-snug sm:grid-cols-2">
                                   <span className="min-w-0">
                                     <span className="block text-muted-foreground">Hiện tại</span>
-                                    <span className="block break-words font-medium text-danger">{issue.current_value}</span>
+                                    <span className="block font-medium text-danger [overflow-wrap:anywhere]">{issue.current_value}</span>
                                   </span>
                                   <span className="min-w-0">
                                     <span className="block text-muted-foreground">Chuẩn</span>
-                                    <span className="block break-words font-medium text-success">{issue.expected_value}</span>
+                                    <span className="block font-medium text-success [overflow-wrap:anywhere]">{issue.expected_value}</span>
                                   </span>
                                 </span>
                               </span>

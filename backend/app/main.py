@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from app.engine.analyzer import analyze_docx_bytes
 from app.engine.fixer import fix_docx_bytes
+from app.engine.office_preview import OfficePreviewError, render_docx
 from app.standards import get_standard, list_standards
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
@@ -79,6 +82,20 @@ async def api_analyze(
     except Exception:
         raise HTTPException(status_code=400, detail="Không đọc được file .docx. Vui lòng kiểm tra file có bị hỏng không.")
     return result
+
+
+@app.post("/api/preview")
+async def api_preview(file: UploadFile = File(...)):
+    """LibreOffice đọc file và trả từng trang đúng khổ, đúng ngắt trang."""
+    content = await file.read()
+    _validate_docx(file, content)
+    try:
+        pages = await run_in_threadpool(render_docx, content)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=400, detail="Đọc file quá thời gian.")
+    except OfficePreviewError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"pages": pages}
 
 
 @app.post("/api/fix")
