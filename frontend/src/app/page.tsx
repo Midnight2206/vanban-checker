@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { type CompareMode, type CompareSheet } from "@/components/document-compare";
+import { EditorSettingsDialog } from "@/components/editor-settings-dialog";
 import { StepColumn } from "@/components/step-column";
 import { ViewerPanel } from "@/components/viewer-panel";
 import { PasteDialog, ProgressDialog } from "@/components/work-dialogs";
 import { type AnalysisResult, type IssueItem, type StandardItem } from "@/lib/analysis";
+import { editorShouldClose, formatIdleCountdown, rulesForEditedFile } from "@/lib/editor-session";
 import { docxFromPlainText, DOCX_MIME } from "@/lib/plain-docx";
 import { asDocx } from "@/lib/office-file";
 import { readDocxPreview, type DocPreview } from "@/lib/read-docx";
@@ -73,17 +75,52 @@ export default function HomePage() {
   const [pasteText, setPasteText] = useState("");
   const [editor, setEditor] = useState<EditorSession | null>(null);
   const [editorBusy, setEditorBusy] = useState(false);
+  const [editorClosing, setEditorClosing] = useState(false);
   const [editorError, setEditorError] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [autosave, setAutosave] = useState(true);
+  const [autosaveSeconds, setAutosaveSeconds] = useState(60);
+  const [idleSeconds, setIdleSeconds] = useState(900);
+  const [idlePhase, setIdlePhase] = useState("open");
+  const [idleRemaining, setIdleRemaining] = useState<number | null>(null);
+  const [flushId, setFlushId] = useState(0);
   const viewToken = useRef(0);
   const standardRef = useRef(standardId);
   const docPaneRef = useRef<HTMLDivElement>(null);
   const issuePaneRef = useRef<HTMLDivElement>(null);
   const fixedRulesKey = useRef<string | null>(null);
   const rulesKeyRef = useRef("");
+  const editorRef = useRef<EditorSession | null>(null);
+  const closingRef = useRef(false);
+  const closeAttempts = useRef(0);
+  const flushWait = useRef<((ok: boolean) => void) | null>(null);
+  const selectedRulesRef = useRef(selectedRules);
+  const resultRef = useRef(result);
+  const idlePhaseRef = useRef(idlePhase);
+  const lastActivityPost = useRef(0);
+  const closeEditorRef = useRef<(manual: boolean) => Promise<void>>(async () => {});
+  if (!closingRef.current) editorRef.current = editor;
+  selectedRulesRef.current = selectedRules;
+  resultRef.current = result;
+  idlePhaseRef.current = idlePhase;
   standardRef.current = standardId;
 
   const rulesKey = useMemo(() => rulesKeyOf(selectedRules), [selectedRules]);
   rulesKeyRef.current = rulesKey;
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/editor/settings`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (typeof data.autosave === "boolean") setAutosave(data.autosave);
+        if (typeof data.autosave_seconds === "number") setAutosaveSeconds(data.autosave_seconds);
+        if (typeof data.idle_seconds === "number") setIdleSeconds(data.idle_seconds);
+      })
+      .catch(() => {
+        // Giữ mặc định khi máy soạn thảo chưa cấu hình.
+      });
+  }, []);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/standards`)
@@ -156,9 +193,24 @@ export default function HomePage() {
   const analyzeRef = useRef(runAnalyze);
   analyzeRef.current = runAnalyze;
 
+  function abandonEditor() {
+    if (closingRef.current) return;
+    const current = editorRef.current;
+    if (!current) return;
+    editorRef.current = null;
+    setEditor(null);
+    setEditorError("");
+    setIdlePhase("open");
+    setIdleRemaining(null);
+    void fetch(`${API_BASE}/api/editor/files/${current.fileId}/close`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${current.accessToken}` },
+    });
+  }
+
   async function acceptFile(picked: File | null) {
     if (!picked) return;
-    setEditor(null);
+    abandonEditor();
     setEditorError("");
     setErrorMsg("");
     try {
@@ -284,9 +336,10 @@ export default function HomePage() {
     setAnalyzing(false);
     setViewing(false);
     setSelectedRules(new Set());
-    setEditor(null);
+    abandonEditor();
     setEditorError("");
     setEditorBusy(false);
+    setEditorClosing(false);
   }
 
   async function loadSample(href: string, name: string) {
@@ -388,6 +441,12 @@ export default function HomePage() {
         setEditorError(typeof data.warning === "string" ? data.warning : "Chưa chuyển được file .doc.");
         return;
       }
+      closeAttempts.current = 0;
+      setIdlePhase("open");
+      setIdleRemaining(null);
+      if (typeof data.autosave === "boolean") setAutosave(data.autosave);
+      if (typeof data.autosave_seconds === "number") setAutosaveSeconds(data.autosave_seconds);
+      if (typeof data.idle_seconds === "number") setIdleSeconds(data.idle_seconds);
       setEditor({
         fileId: data.file_id,
         accessToken: data.access_token,
@@ -402,23 +461,195 @@ export default function HomePage() {
     }
   }
 
-  async function fetchEdited(): Promise<File | null> {
-    if (!editor) return null;
-    const res = await fetch(`${API_BASE}/api/editor/files/${editor.fileId}`, {
-      headers: { Authorization: `Bearer ${editor.accessToken}` },
+  async function fetchEditedFile(session: EditorSession): Promise<File | null> {
+    const res = await fetch(`${API_BASE}/api/editor/files/${session.fileId}`, {
+      headers: { Authorization: `Bearer ${session.accessToken}` },
     });
-    if (!res.ok) {
-      setEditorError("Không tải được bản sửa.");
-      return null;
-    }
+    if (!res.ok) return null;
     const buffer = await res.arrayBuffer();
-    const name = editor.fileName.toLowerCase().endsWith(".docx") ? editor.fileName : "vanban.docx";
+    const name = session.fileName.toLowerCase().endsWith(".docx") ? session.fileName : "vanban.docx";
     return new File([buffer], name, { type: DOCX_MIME });
   }
 
+  function flushEditor(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        flushWait.current = null;
+        resolve(false);
+      }, 5000);
+      flushWait.current = (ok: boolean) => {
+        window.clearTimeout(timer);
+        flushWait.current = null;
+        resolve(ok);
+      };
+      setFlushId((value) => value + 1);
+    });
+  }
+
+  async function reportActivity(force: boolean) {
+    const current = editorRef.current;
+    if (!current || closingRef.current) return;
+    const now = Date.now();
+    const warning = idlePhaseRef.current === "warning";
+    const wait = force ? 0 : warning ? 1000 : 10_000;
+    if (now - lastActivityPost.current < wait) return;
+    lastActivityPost.current = now;
+    try {
+      const res = await fetch(`${API_BASE}/api/editor/files/${current.fileId}/activity`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${current.accessToken}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data || editorRef.current?.fileId !== current.fileId) return;
+      setIdlePhase(typeof data.phase === "string" ? data.phase : "open");
+      setIdleRemaining(typeof data.remaining_seconds === "number" ? data.remaining_seconds : null);
+    } catch {
+      // Một nhịp hoạt động lỗi thì lần gõ sau gửi lại.
+    }
+  }
+
+  async function adoptEditedFile(edited: File) {
+    const token = viewToken.current + 1;
+    viewToken.current = token;
+    const targetStandardId = standardRef.current;
+    const hadResult = resultRef.current != null;
+    const selected = Array.from(selectedRulesRef.current);
+    setFile(edited);
+    setAnalyzing(true);
+    setViewing(false);
+    clearFixed();
+    setErrorMsg("");
+    setResult(null);
+    setSelectedId(null);
+    setFocusTarget(null);
+    setMode("original");
+    setPanel("doc");
+    try {
+      const form = new FormData();
+      form.append("file", edited);
+      form.append("standard_id", targetStandardId);
+      const res = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: form });
+      const data = await res.json().catch(() => null);
+      if (token !== viewToken.current) return;
+      if (!res.ok || !data || data.converted === false) {
+        throw new Error(
+          (data && (data.detail || data.warning)) || "Không phân tích được văn bản.",
+        );
+      }
+      setResult(data);
+      const fixable = (data.issues as IssueItem[])
+        .filter((issue) => issue.auto_fixable)
+        .map((issue) => issue.rule_id);
+      const chosen = rulesForEditedFile(selected, fixable, hadResult);
+      const ruleSet = new Set(chosen);
+      fixedRulesKey.current = rulesKeyOf(ruleSet);
+      setSelectedRules(ruleSet);
+      if (chosen.length === 0) {
+        setFixedBlob(edited);
+        setFixedName(edited.name);
+        return;
+      }
+      setAnalyzing(false);
+      setViewing(true);
+      const fixForm = new FormData();
+      fixForm.append("file", edited);
+      fixForm.append("standard_id", targetStandardId);
+      fixForm.append("rules", chosen.join(","));
+      const fixedRes = await fetch(`${API_BASE}/api/fix`, { method: "POST", body: fixForm });
+      if (token !== viewToken.current) return;
+      if (!fixedRes.ok) {
+        const errBody = await fixedRes.json().catch(() => null);
+        throw new Error(errBody?.detail || "Không xem được bản sửa.");
+      }
+      const buffer = await fixedRes.arrayBuffer();
+      if (token !== viewToken.current) return;
+      const doc = await readDocxPreview(buffer.slice(0));
+      const base = edited.name.replace(/\.docx$/i, "");
+      const name = `${base}_da_chuan_hoa.docx`;
+      const blob = new Blob([buffer], { type: DOCX_MIME });
+      const fixedFile = new File([buffer], name, { type: DOCX_MIME });
+      const analyzedForm = new FormData();
+      analyzedForm.append("file", fixedFile);
+      analyzedForm.append("standard_id", targetStandardId);
+      const analyzed = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: analyzedForm });
+      const analyzedData = await analyzed.json().catch(() => null);
+      if (token !== viewToken.current) return;
+      if (!analyzed.ok) {
+        throw new Error(analyzedData?.detail || "Không xem được bản sửa.");
+      }
+      setFixedSheet({
+        preview: doc,
+        issues: analyzedData.issues ?? [],
+        pages: analyzedData.pages ?? [],
+        sections: analyzedData.sections ?? [],
+      });
+      setFixedBlob(blob);
+      setFixedName(name);
+      setFixedCounts({
+        errors: analyzedData.summary?.errors ?? 0,
+        warnings: analyzedData.summary?.warnings ?? 0,
+      });
+      fixedRulesKey.current = rulesKeyOf(ruleSet);
+      setFixedRevision((value) => value + 1);
+      const wide = window.matchMedia("(min-width: 1251px)").matches;
+      setMode(wide ? "both" : "fixed");
+      setPanel("doc");
+    } catch (err) {
+      if (token !== viewToken.current) return;
+      setFixedBlob(edited);
+      setFixedName(edited.name);
+      setErrorMsg(err instanceof Error ? err.message : "Không xem được bản sửa.");
+    } finally {
+      if (token === viewToken.current) {
+        setAnalyzing(false);
+        setViewing(false);
+      }
+    }
+  }
+
+  async function closeEditor(manual: boolean) {
+    if (closingRef.current) return;
+    if (manual) closeAttempts.current = 0;
+    else if (closeAttempts.current >= 3) return;
+    const current = editorRef.current;
+    if (!current) return;
+    closingRef.current = true;
+    setEditorClosing(true);
+    setEditorError("");
+    try {
+      await flushEditor();
+      const edited = await fetchEditedFile(current);
+      if (!edited) {
+        closeAttempts.current += 1;
+        setEditorError("Không tải được bản sửa.");
+        return;
+      }
+      closeAttempts.current = 0;
+      await fetch(`${API_BASE}/api/editor/files/${current.fileId}/close`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${current.accessToken}` },
+      });
+      editorRef.current = null;
+      setEditor(null);
+      setIdlePhase("open");
+      setIdleRemaining(null);
+      await adoptEditedFile(edited);
+    } finally {
+      closingRef.current = false;
+      setEditorClosing(false);
+    }
+  }
+  closeEditorRef.current = closeEditor;
+
   async function downloadEdited() {
-    const edited = await fetchEdited();
-    if (!edited) return;
+    const current = editorRef.current;
+    if (!current) return;
+    const edited = await fetchEditedFile(current);
+    if (!edited) {
+      setEditorError("Không tải được bản sửa.");
+      return;
+    }
     const url = URL.createObjectURL(edited);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -428,10 +659,36 @@ export default function HomePage() {
   }
 
   async function reanalyzeEdited() {
-    const edited = await fetchEdited();
-    if (!edited) return;
+    const current = editorRef.current;
+    if (!current) return;
+    const edited = await fetchEditedFile(current);
+    if (!edited) {
+      setEditorError("Không tải được bản sửa.");
+      return;
+    }
     setFile(edited);
     await analyzeRef.current(edited, standardRef.current);
+  }
+
+  async function saveEditorSettings(next: { autosave: boolean; autosaveSeconds: number; idleSeconds: number }) {
+    const res = await fetch(`${API_BASE}/api/editor/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        autosave: next.autosave,
+        autosave_seconds: next.autosaveSeconds,
+        idle_seconds: next.idleSeconds,
+        warn_seconds: 60,
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error((data && data.detail) || "Không lưu được cài đặt.");
+    }
+    setAutosave(Boolean(data.autosave));
+    setAutosaveSeconds(Number(data.autosave_seconds) || 60);
+    setIdleSeconds(Number(data.idle_seconds) || 0);
+    setSettingsOpen(false);
   }
 
   function downloadFixed() {
@@ -463,6 +720,34 @@ export default function HomePage() {
       return next;
     });
   }
+
+  useEffect(() => {
+    if (!editor) return;
+    const session = editor;
+    let cancel = false;
+    async function poll() {
+      try {
+        const res = await fetch(`${API_BASE}/api/editor/files/${session.fileId}/status`, {
+          headers: { Authorization: `Bearer ${session.accessToken}` },
+        });
+        if (cancel || !res.ok) return;
+        const data = await res.json();
+        if (cancel || editorRef.current?.fileId !== session.fileId) return;
+        const phase = typeof data.phase === "string" ? data.phase : "open";
+        setIdlePhase(phase);
+        setIdleRemaining(typeof data.remaining_seconds === "number" ? data.remaining_seconds : null);
+        if (editorShouldClose(phase)) void closeEditorRef.current(false);
+      } catch {
+        // Mất một nhịp hỏi trạng thái thì lần sau hỏi lại.
+      }
+    }
+    const timer = window.setInterval(() => void poll(), 1000);
+    void poll();
+    return () => {
+      cancel = true;
+      window.clearInterval(timer);
+    };
+  }, [editor]);
 
   const liveStatus = viewing
     ? "Đang chuẩn hóa…"
@@ -566,13 +851,22 @@ export default function HomePage() {
             editorBusy={editorBusy}
             editorError={editorError}
             onOpenEditor={() => void openEditor()}
-            onCloseEditor={() => {
-              setEditor(null);
-              setEditorError("");
-            }}
+            onCloseEditor={() => void closeEditor(true)}
             onDownloadEdited={() => void downloadEdited()}
             onReanalyze={() => void reanalyzeEdited()}
             onEditorFail={setEditorError}
+            onOpenSettings={() => setSettingsOpen(true)}
+            idleLabel={
+              editor && idlePhase === "warning" && idleRemaining != null
+                ? formatIdleCountdown(idleRemaining)
+                : null
+            }
+            onContinueIdle={() => void reportActivity(true)}
+            onEditorActivity={() => void reportActivity(false)}
+            editorClosing={editorClosing}
+            flushId={flushId}
+            onFlushed={(ok) => flushWait.current?.(ok)}
+            autosaveSeconds={autosave ? autosaveSeconds : 0}
             previewReady={previewState === "ready"}
             previewReading={previewState === "reading"}
             previewError={previewState === "error"}
@@ -591,6 +885,15 @@ export default function HomePage() {
       </main>
       {analyzing || viewing ? (
         <ProgressDialog title={viewing ? "Đang chuẩn hóa" : "Đang kiểm tra"} detail={file?.name ?? ""} />
+      ) : null}
+      {settingsOpen ? (
+        <EditorSettingsDialog
+          autosave={autosave}
+          autosaveSeconds={autosaveSeconds}
+          idleSeconds={idleSeconds}
+          onClose={() => setSettingsOpen(false)}
+          onSave={saveEditorSettings}
+        />
       ) : null}
       {pasteOpen ? (
         <PasteDialog text={pasteText} onText={setPasteText} onClose={() => setPasteOpen(false)} onConfirm={confirmPaste} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Info, Pencil, X } from "lucide-react";
+import { Download, Info, Pencil, Settings, X } from "lucide-react";
 import { CollaboraEditor } from "@/components/collabora-editor";
 import { DocumentCompare, type CompareMode, type CompareSheet } from "@/components/document-compare";
 import { IssuePanel } from "@/components/issue-panel";
@@ -28,6 +28,14 @@ export function ViewerPanel({
   onDownloadEdited,
   onReanalyze,
   onEditorFail,
+  onOpenSettings,
+  idleLabel,
+  onContinueIdle,
+  onEditorActivity,
+  editorClosing,
+  flushId,
+  onFlushed,
+  autosaveSeconds,
   previewReady,
   previewReading,
   previewError,
@@ -63,6 +71,14 @@ export function ViewerPanel({
   onDownloadEdited: () => void;
   onReanalyze: () => void;
   onEditorFail: (message: string) => void;
+  onOpenSettings: () => void;
+  idleLabel: string | null;
+  onContinueIdle: () => void;
+  onEditorActivity: () => void;
+  editorClosing: boolean;
+  flushId: number;
+  onFlushed: (ok: boolean) => void;
+  autosaveSeconds: number;
   previewReady: boolean;
   previewReading: boolean;
   previewError: boolean;
@@ -85,6 +101,14 @@ export function ViewerPanel({
 
   return (
     <section className="viewer-sheet" aria-label="Văn bản">
+      {idleLabel ? (
+        <div className="idle-banner" role="status" aria-live="polite">
+          <span>{idleLabel}</span>
+          <button type="button" className="btn-secondary w-auto px-3" onClick={onContinueIdle}>
+            Tiếp tục
+          </button>
+        </div>
+      ) : null}
       <div className="viewer-tabs" role="tablist" aria-label="Khung xem">
         <button
           type="button"
@@ -137,15 +161,19 @@ export function ViewerPanel({
             <Download className="h-4 w-4" aria-hidden />
             Tải về
           </button>
+          <button type="button" className="btn-ink" onClick={onOpenSettings}>
+            <Settings className="h-4 w-4" aria-hidden />
+            Cài đặt
+          </button>
           {editorOpen ? (
             <>
-              <button type="button" className="btn-ink" onClick={onDownloadEdited}>
+              <button type="button" className="btn-ink" disabled={editorClosing} onClick={onDownloadEdited}>
                 <Download className="h-4 w-4" aria-hidden />
                 Tải bản sửa
               </button>
-              <button type="button" className="btn-ink" onClick={onCloseEditor}>
+              <button type="button" className="btn-ink" disabled={editorClosing} onClick={onCloseEditor}>
                 <X className="h-4 w-4" aria-hidden />
-                Đóng sửa
+                {editorClosing ? "Đang đóng…" : "Đóng sửa"}
               </button>
             </>
           ) : (
@@ -166,7 +194,16 @@ export function ViewerPanel({
         ) : null}
         <div ref={docRef} className="desk">
           {editorOpen && editorSrc ? (
-            <CollaboraEditor src={editorSrc} onReanalyze={onReanalyze} onClose={onCloseEditor} onFail={onEditorFail} />
+            <CollaboraEditor
+              src={editorSrc}
+              autosaveSeconds={autosaveSeconds}
+              flushId={flushId}
+              onReanalyze={onReanalyze}
+              onClose={onCloseEditor}
+              onFail={onEditorFail}
+              onActivity={onEditorActivity}
+              onFlushed={onFlushed}
+            />
           ) : null}
           {!editorOpen && previewReading ? <p className="desk-empty">Đang đọc…</p> : null}
           {!editorOpen && previewError ? (

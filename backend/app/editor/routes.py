@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timezone
 from urllib.parse import quote, urlencode
@@ -9,7 +10,10 @@ from urllib.parse import quote, urlencode
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 
-from app.editor.store import get_store
+from app.editor import clock
+from app.editor.idle import phase_of, status_payload
+from app.editor.settings import SettingsError, get_settings, parse_settings, save_settings, settings_dict
+from app.editor.store import StoredFile, get_store
 from app.editor.tokens import file_id_from_token, issue_token, token_ttl, wopi_secret
 from app.limits import MAX_UPLOAD_BYTES
 from app.uploads import prepare_office_bytes
@@ -18,6 +22,8 @@ router = APIRouter()
 
 _UNAUTHORIZED = "Không có quyền mở tệp."
 _EXPIRED = "Tệp đã hết hạn."
+_CLOSED = "Phiên đã đóng."
+_SETTINGS = "Thời gian không hợp lệ."
 _SETUP = "Chưa cấu hình máy soạn thảo."
 
 
@@ -64,6 +70,29 @@ def _editor_origin(request: Request) -> str:
     return next(iter(allowed), "")
 
 
+def _payload(stored: StoredFile) -> dict:
+    return status_payload(now=clock.now(), stored=stored, settings=get_settings())
+
+
+def _settle(file_id: str) -> StoredFile | None:
+    """Mark the session closed once the idle grace has passed. Bytes stay for download."""
+    store = get_store()
+    stored = store.stat(file_id)
+    if stored is None:
+        return None
+    settings = get_settings()
+    phase = phase_of(
+        now=clock.now(),
+        last_activity_at=stored.last_activity_at,
+        closed=stored.closed,
+        idle_seconds=settings.idle_seconds,
+        warn_seconds=settings.warn_seconds,
+    )
+    if phase == "closed" and not stored.closed:
+        return store.mark_closed(file_id)
+    return stored
+
+
 def _wopi_src(file_id: str) -> str:
     base = os.environ.get("WOPI_SRC_BASE", "").strip().rstrip("/")
     if not base:
@@ -99,7 +128,80 @@ async def editor_session(request: Request, file: UploadFile = File(...)):
         "expires_at": expires_at,
         "iframe_path": f"/browser/dist/cool.html?{query}",
         "file_name": stored.name,
+        **settings_dict(get_settings()),
     }
+
+
+@router.get("/api/editor/settings")
+def read_editor_settings():
+    return settings_dict(get_settings())
+
+
+@router.put("/api/editor/settings")
+async def write_editor_settings(request: Request):
+    raw = await request.body()
+    if len(raw) > 4096:
+        raise HTTPException(status_code=400, detail=_SETTINGS)
+    try:
+        payload = json.loads(raw)
+        settings = parse_settings(payload)
+    except (SettingsError, ValueError, UnicodeError):
+        raise HTTPException(status_code=400, detail=_SETTINGS) from None
+    return settings_dict(save_settings(settings))
+
+
+@router.get("/api/editor/files/{file_id}/status")
+def editor_status(
+    file_id: str,
+    request: Request,
+    access_token: str | None = Query(default=None),
+):
+    _authorized_id(request, file_id, access_token)
+    stored = _settle(file_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    return _payload(stored)
+
+
+@router.post("/api/editor/files/{file_id}/activity")
+def editor_activity(
+    file_id: str,
+    request: Request,
+    access_token: str | None = Query(default=None),
+):
+    """User activity. A save from Collabora does not call this, so autosave cannot keep a session open."""
+    _authorized_id(request, file_id, access_token)
+    stored = _settle(file_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    phase = phase_of(
+        now=clock.now(),
+        last_activity_at=stored.last_activity_at,
+        closed=stored.closed,
+        idle_seconds=get_settings().idle_seconds,
+        warn_seconds=get_settings().warn_seconds,
+    )
+    if phase not in {"open", "warning"}:
+        raise HTTPException(status_code=409, detail=_CLOSED)
+    touched = get_store().touch(file_id, clock.now())
+    if touched is None:
+        raise HTTPException(status_code=409, detail=_CLOSED)
+    return _payload(touched)
+
+
+@router.post("/api/editor/files/{file_id}/close")
+def editor_close(
+    file_id: str,
+    request: Request,
+    access_token: str | None = Query(default=None),
+):
+    _authorized_id(request, file_id, access_token)
+    if get_store().stat(file_id) is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    closed = get_store().mark_closed(file_id)
+    if closed is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    return _payload(closed)
 
 
 @router.get("/api/editor/files/{file_id}")
@@ -120,17 +222,26 @@ def download_edited(
     )
 
 
+def _open_for_wopi(request: Request, file_id: str, access_token: str | None) -> tuple[StoredFile, bytes]:
+    _authorized_id(request, file_id, access_token)
+    stored = _settle(file_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    if stored.closed:
+        raise HTTPException(status_code=404, detail=_CLOSED)
+    found = get_store().read(file_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    return found
+
+
 @router.get("/wopi/files/{file_id}")
 def check_file_info(
     file_id: str,
     request: Request,
     access_token: str | None = Query(default=None),
 ):
-    _authorized_id(request, file_id, access_token)
-    found = get_store().read(file_id)
-    if found is None:
-        raise HTTPException(status_code=404, detail=_EXPIRED)
-    stored, content = found
+    stored, content = _open_for_wopi(request, file_id, access_token)
     origin = stored.origin or _editor_origin(request)
     return {
         "BaseFileName": stored.name,
@@ -144,6 +255,7 @@ def check_file_info(
         "SupportsUpdate": True,
         "SupportsLocks": False,
         "UserCanNotWriteRelative": True,
+        "UserCanRename": False,
         "PostMessageOrigin": origin,
         "HidePrintOption": True,
         "DisablePrint": True,
@@ -159,11 +271,7 @@ def get_file(
     request: Request,
     access_token: str | None = Query(default=None),
 ):
-    _authorized_id(request, file_id, access_token)
-    found = get_store().read(file_id)
-    if found is None:
-        raise HTTPException(status_code=404, detail=_EXPIRED)
-    stored, content = found
+    stored, content = _open_for_wopi(request, file_id, access_token)
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -177,8 +285,13 @@ async def put_file(
     request: Request,
     access_token: str | None = Query(default=None),
 ):
-    """PutFile. A lock override is refused; CODE is told this host does not lock."""
+    """PutFile overwrites the uploaded file only. A lock or relative save is refused."""
     _authorized_id(request, file_id, access_token)
+    stored = _settle(file_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail=_EXPIRED)
+    if stored.closed:
+        raise HTTPException(status_code=404, detail=_CLOSED)
     override = request.headers.get("x-wopi-override", "PUT").strip().upper()
     if override not in {"", "PUT"}:
         raise HTTPException(status_code=501, detail="Không hỗ trợ thao tác này.")
@@ -192,6 +305,9 @@ async def put_file(
     except ValueError:
         raise HTTPException(status_code=413, detail="File vượt quá giới hạn 15 MB.") from None
     if stored is None:
+        current = get_store().stat(file_id)
+        if current is not None and current.closed:
+            raise HTTPException(status_code=404, detail=_CLOSED)
         raise HTTPException(status_code=404, detail=_EXPIRED)
     stamp = datetime.fromtimestamp(stored.updated_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.0000000Z")
     return Response(
