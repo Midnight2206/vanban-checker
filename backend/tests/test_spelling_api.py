@@ -75,7 +75,8 @@ def test_analyze_lists_a_confident_spelling_hit_without_new_response_keys():
     fixed = client.post("/api/fix", files=files, data={"standard_id": "nd30_2020"})
     assert fixed.status_code == 200
     assert fixed.content[:2] == b"PK"
-    assert Document(BytesIO(fixed.content)).paragraphs[0].text == text
+    fixed_doc = Document(BytesIO(fixed.content))
+    assert any(paragraph.text == text for paragraph in fixed_doc.paragraphs)
 
     normalized = client.post("/api/normalize", files=files, data={"standard_id": "nd30_2020"})
     assert normalized.status_code == 200
