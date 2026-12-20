@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import time
@@ -17,6 +18,21 @@ from app.main import app
 
 _DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _SECRET_SENTENCE = "Noi dung 7741 khong duoc log."
+_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+
+def _signature_bytes(token: str) -> bytes:
+    signature = token.split(".", 1)[1]
+    pad = "=" * (-len(signature) % 4)
+    return base64.urlsafe_b64decode(signature + pad)
+
+
+def _tamper_signature(token: str) -> str:
+    """Flip a kept bit of the HMAC. The last character of SHA-256 has two spare bits."""
+    body, signature = token.split(".", 1)
+    index = _B64.index(signature[-1])
+    signature = signature[:-1] + _B64[(index + 4) % 64]
+    return f"{body}.{signature}"
 
 
 def _docx(text: str = "Xin chao") -> bytes:
@@ -142,7 +158,10 @@ def test_token_rejects_other_file_tamper_and_expiry(monkeypatch, tmp_path):
     )
     assert cross.status_code == 401
 
-    forged = first["access_token"][:-1] + ("A" if first["access_token"][-1] != "A" else "B")
+    forged = _tamper_signature(first["access_token"])
+    assert forged.split(".", 1)[0] == first["access_token"].split(".", 1)[0]
+    assert _signature_bytes(forged) != _signature_bytes(first["access_token"])
+    assert file_id_from_token(forged, "test-secret") is None
     bad = client.get(f"/wopi/files/{first['file_id']}/contents", params={"access_token": forged})
     assert bad.status_code == 401
 

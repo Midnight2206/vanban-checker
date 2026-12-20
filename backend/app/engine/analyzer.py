@@ -9,6 +9,7 @@ from docx.oxml.ns import qn
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
 from app.engine.pagination import read_pagination
+from app.engine.spelling_check import check_paragraphs
 from app.engine.roles import (
     DATE_PATTERN,
     ParagraphRole,
@@ -24,6 +25,30 @@ EMU_PER_PT = 12700.0
 
 MULTI_SPACE_PATTERN = re.compile(r"[ \t]{2,}")
 SPACE_BEFORE_PUNCT_PATTERN = re.compile(r"\s+([,.;:!?])")
+_LEADING_INDENT = " \t"
+
+
+def _pack_mm_label(mm: float) -> str:
+    shown = f"{mm:.1f}".rstrip("0").rstrip(".")
+    return f"{shown} mm"
+
+
+def _leading_indent_chars(text: str) -> int:
+    """Length of a leading tab, or of two or more spaces, before the first letter.
+
+    One ordinary space is not a stand-in for the pack indent. A tab in that
+    prefix always is. Characters after the first visible character stay put.
+    """
+    end = 0
+    while end < len(text) and text[end] in _LEADING_INDENT:
+        end += 1
+    if end == 0:
+        return 0
+    lead = text[:end]
+    if "\t" in lead or lead.count(" ") >= 2:
+        return end
+    return 0
+
 
 _MISSING_COMPONENT = {
     "national_name": ("Thiếu quốc hiệu", "Văn bản chưa có dòng Quốc hiệu."),
@@ -528,6 +553,30 @@ def _check_page_numbers(add_issue, doc: Document, standard: DocumentStandard) ->
                 )
 
 
+def _append_spelling_warnings(add_issue, doc: Document, section_for: dict[int, int]) -> None:
+    """Copy confident catalog hits into the issue list. Uncertain hits stay manual."""
+    report = check_paragraphs([paragraph.text for paragraph in doc.paragraphs])
+    for hit in report.warnings:
+        if hit.certainty != "established":
+            continue
+        add_issue(
+            rule_id="spelling",
+            category="administrative",
+            severity="warning",
+            title="Chính tả",
+            message=hit.message,
+            location=f"Đoạn {hit.paragraph_index}",
+            current_value=hit.excerpt,
+            expected_value=hit.quoted_form or "",
+            reference="Catalog chính tả",
+            auto_fixable=False,
+            paragraph_index=hit.paragraph_index,
+            section_index=section_for.get(hit.paragraph_index),
+            start=hit.start,
+            end=hit.end,
+        )
+
+
 def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -> AnalysisResult:
     doc = Document(BytesIO(data))
     issues: list[Issue] = []
@@ -758,6 +807,25 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
                     expected_value=f"{standard.first_line_indent_mm_min:.0f}–{standard.first_line_indent_mm_max:.1f} mm",
                 )
 
+            lead_end = _leading_indent_chars(text)
+            if lead_end:
+                pack_indent = _pack_mm_label(standard.first_line_indent_mm_default)
+                add_paragraph_issue(
+                    rule_id="first_line_indent",
+                    category="paragraph",
+                    severity="error",
+                    title="Đoạn bắt đầu bằng tab hoặc nhiều dấu cách",
+                    message=(
+                        "Xóa tab và dấu cách đứng trước chữ, rồi thụt dòng đầu đúng một lần "
+                        f"({pack_indent})."
+                    ),
+                    location=loc,
+                    current_value="Tab" if "\t" in text[:lead_end] else "Dấu cách",
+                    expected_value=pack_indent,
+                    start=0,
+                    end=lead_end,
+                )
+
             line_spacing = _body_line_spacing(pf, standard)
             if line_spacing is not None:
                 current_spacing, expected_spacing = line_spacing
@@ -923,6 +991,8 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
     rule = standard.page_number
     if rule is not None and len(pages) >= rule.show_from_page:
         _check_page_numbers(add_issue, doc, standard)
+
+    _append_spelling_warnings(add_issue, doc, section_for)
 
     errors = sum(1 for item in issues if item.severity == "error")
     warnings = sum(1 for item in issues if item.severity == "warning")
