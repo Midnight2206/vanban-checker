@@ -9,13 +9,13 @@ from docx.oxml.ns import qn
 
 from app.engine.models import AnalysisResult, AnalysisSummary, Issue
 from app.engine.pagination import read_pagination
+from app.engine.insert_header_lines import header_phrases, present_header_ids
 from app.engine.spelling_check import check_paragraphs
 from app.engine.roles import (
     DATE_PATTERN,
     ParagraphRole,
     classify_paragraphs,
     component_format,
-    component_ids_in_text,
     paragraph_alignment_token,
 )
 from app.standards.base import ComponentFormat, DocumentStandard, PageNumberRule
@@ -56,6 +56,10 @@ _MISSING_COMPONENT = {
     "document_symbol": ("Thiếu số, ký hiệu", "Văn bản chưa có dòng số, ký hiệu."),
     "recipients": ("Thiếu nơi nhận", "Văn bản chưa có dòng Nơi nhận."),
     "signature": ("Thiếu chữ ký", "Văn bản chưa có phần chữ ký của người có thẩm quyền."),
+    "place_and_date": (
+        "Thiếu địa danh và ngày",
+        "Văn bản chưa có dòng địa danh, ngày tháng năm ban hành.",
+    ),
 }
 
 _ALIGNMENT_LABEL = {
@@ -235,27 +239,6 @@ def _check_component_format(
             expected_value=_ALIGNMENT_LABEL.get(fmt.alignment, fmt.alignment),
             reference=fmt.reference,
         )
-
-
-def _components_in_tables(doc: Document, standard: DocumentStandard) -> set[str] | None:
-    """Ids found in cell text. None means a cell could not be read, so absence is unknown."""
-    if not doc.tables:
-        return set()
-    found: set[str] = set()
-    try:
-        for table in doc.tables:
-            _collect_table_components(table, standard, found)
-    except Exception:
-        return None
-    return found
-
-
-def _collect_table_components(table, standard: DocumentStandard, found: set[str]) -> None:
-    for row in table.rows:
-        for cell in row.cells:
-            found.update(component_ids_in_text(cell.text or "", standard))
-            for nested in getattr(cell, "tables", ()):
-                _collect_table_components(nested, standard, found)
 
 
 _PAGE_INSTR = re.compile(r"(?<![A-Za-z])PAGE(?![A-Za-z])")
@@ -950,7 +933,6 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             )
 
     has_paragraph_text = any(paragraph.text.strip() for paragraph in doc.paragraphs)
-    table_components = _components_in_tables(doc, standard)
     if doc.tables and not has_paragraph_text:
         add_issue(
             rule_id="unparsed_region",
@@ -964,28 +946,35 @@ def analyze_docx_bytes(data: bytes, filename: str, standard: DocumentStandard) -
             auto_fixable=False,
             section_index=1 if doc.sections else None,
         )
-    elif has_paragraph_text and table_components is not None:
-        present = {role.value for role in roles} | table_components
-        for component_id in standard.required_components:
-            if component_id in present:
-                continue
-            title, message = _MISSING_COMPONENT.get(
-                component_id,
-                ("Thiếu thành phần thể thức", "Văn bản còn thiếu một thành phần thể thức."),
-            )
-            add_issue(
-                rule_id=component_id,
-                category="component",
-                severity="error",
-                title=title,
-                message=message,
-                location="Toàn văn bản",
-                current_value="Không có",
-                expected_value="Có thành phần này",
-                auto_fixable=False,
-                section_index=1 if doc.sections else None,
-                component=component_id,
-            )
+    elif has_paragraph_text:
+        present = present_header_ids(doc, standard)
+        if present is not None:
+            phrases = header_phrases(standard)
+            checked = list(standard.required_components)
+            for component_id in phrases:
+                if component_id not in checked:
+                    checked.append(component_id)
+            for component_id in checked:
+                if component_id in present:
+                    continue
+                title, message = _MISSING_COMPONENT.get(
+                    component_id,
+                    ("Thiếu thành phần thể thức", "Văn bản còn thiếu một thành phần thể thức."),
+                )
+                phrase = phrases.get(component_id)
+                add_issue(
+                    rule_id=component_id,
+                    category="component",
+                    severity="error",
+                    title=title,
+                    message=message,
+                    location="Toàn văn bản",
+                    current_value="Không có",
+                    expected_value=phrase if phrase else "Có thành phần này",
+                    auto_fixable=phrase is not None,
+                    section_index=1 if doc.sections else None,
+                    component=component_id,
+                )
 
     pages, sections, pagination = read_pagination(doc)
     rule = standard.page_number

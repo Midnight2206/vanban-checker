@@ -20,6 +20,7 @@ from app.engine import legacy_config
 from app.engine.spelling_check import check_docx_bytes
 from app.engine.format_config import load_format_config
 from app.engine.format_report import ExtractedHeader, FormatReport, PdfCheck
+from app.engine.insert_header_lines import insert_missing_header_lines
 from app.engine.normalize_paragraphs import normalize_paragraphs
 from app.engine.rebuild_header_block import rebuild_header_block
 from app.limits import MAX_UPLOAD_BYTES
@@ -262,6 +263,7 @@ def _normalize_copy(document, standard, *, rebuild_header: bool, dry_run: bool) 
         confidence = rebuilt.confidence
         header_rebuilt = rebuilt.rebuilt
         extracted = rebuilt.extracted
+    applied.extend(insert_missing_header_lines(document, standard))
     paragraph_changes = normalize_paragraphs(document, config)
     applied.extend(paragraph_changes)
     if any(change.kind == "tab_kept" for change in paragraph_changes):

@@ -43,6 +43,7 @@ def test_applied_kind_and_pdf_status_are_closed_sets():
     AppliedChange(kind="indent", paragraph_index=0, detail="leading_tab_removed")
     AppliedChange(kind="heading", paragraph_index=1, detail="first_line_indent")
     AppliedChange(kind="header_block", paragraph_index=2, detail="header_rebuilt")
+    AppliedChange(kind="header_line", paragraph_index=0, detail="national_name")
     AppliedChange(kind="tab_kept", paragraph_index=3, detail="tab_kept")
     PdfCheck(status="ok", warning=None)
     PdfCheck(status="failed", warning=None)

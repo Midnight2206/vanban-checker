@@ -396,4 +396,6 @@ BQP_STANDARD = DocumentStandard(
     first_line_indent_mm_default=TT68_RULES.body.indent_mm[1],
     national_motto_top=TT68_RULES.national_name.text,
     national_motto_sub=TT68_RULES.national_motto.text,
+    # Mục II.4 không ghi câu. text để trống thì không có mẫu để chèn.
+    place_and_date_pattern=TT68_RULES.place_and_date.text,
 )

@@ -89,6 +89,7 @@ ND30_2020 = DocumentStandard(
         reference=f"{_APPENDIX}, Mục 3.c và Mục V",
     ),
     # Mục 4.c, Mục V: 13–14, nghiêng. "Canh giữa so với Quốc hiệu" không đổi thành căn giữa trang.
+    # Mục 4 không đưa một câu cố định. Địa danh đổi theo nơi ban hành, nên không có mẫu để chèn.
     place_and_date_format=ComponentFormat(
         size_pt_min=13,
         size_pt_max=14,
