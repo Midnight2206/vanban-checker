@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.standards.base import DocumentStandard, MarginRule
+from app.standards.base import DocumentStandard, MarginRule, RuleLine
 
 _PL1 = "Thông tư 68/2023/TT-BQP, Quy chế, Phụ lục I Phần I"
 
@@ -357,6 +357,31 @@ TT68_RULES = Tt68Rules(
 # đây là đích sửa đã dùng từ trước, không phải thông số được dẫn.
 _FIXER_LINE_SPACING = 1.15
 
+# Mục II.5.b says "khoảng 1/3" and does not give a second bound.
+# 0.05 is the tool band for that word. It is not a length in the circular.
+_APPROXIMATE_BAND = 0.05
+
+
+def _rule_line(spec: FormatSpec) -> RuleLine | None:
+    """The stored underline pair is a fraction of the text, not a character underline.
+
+    The circular gives the length and says the line is under that text. It does
+    not give a separate millimetre offset, so a shorter line is centered on the text.
+    A range has no single length; the fixer draws the lower bound the clause names.
+    """
+    if spec.underline is None:
+        return None
+    low, high = spec.underline
+    return RuleLine(
+        length_ratio_min=low,
+        length_ratio_max=high,
+        length_ratio_fix=low,
+        centered=True,
+        approximate=spec.underline_approximate,
+        approximate_tolerance=_APPROXIMATE_BAND if spec.underline_approximate else None,
+        reference=spec.reference,
+    )
+
 BQP_STANDARD = DocumentStandard(
     id="bqp_tt68_2023",
     name="Thông tư 68/2023/TT-BQP (Văn bản Bộ Quốc phòng)",
@@ -396,4 +421,7 @@ BQP_STANDARD = DocumentStandard(
     first_line_indent_mm_default=TT68_RULES.body.indent_mm[1],
     national_motto_top=TT68_RULES.national_name.text,
     national_motto_sub=TT68_RULES.national_motto.text,
+    motto_rule=_rule_line(TT68_RULES.national_motto),
+    issuing_agency_rule=_rule_line(TT68_RULES.issuing_agency),
+    abstract_rule=_rule_line(TT68_RULES.subject),
 )

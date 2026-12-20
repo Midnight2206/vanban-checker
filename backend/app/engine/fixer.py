@@ -20,6 +20,7 @@ from app.engine.analyzer import (
 from app.engine.normalize_paragraphs import strip_leading_indent
 from app.engine.pagination import read_pagination
 from app.engine.roles import ParagraphRole, classify_paragraphs, component_format, set_paragraph_alignment
+from app.engine.rule_lines import apply_rule_lines, set_paragraph_text_keep_shapes, set_run_text_keep_shapes
 from app.standards.base import DocumentStandard, PageNumberRule
 
 ALL_FIXABLE_RULES = {
@@ -41,6 +42,7 @@ ALL_FIXABLE_RULES = {
     "component_alignment",
     "component_style",
     "page_number",
+    "rule_line",
 }
 
 
@@ -276,20 +278,20 @@ def fix_docx_bytes(
         if "national_motto" in rules:
             upper_norm = " ".join(stripped.split()).upper()
             if any(marker.upper() in upper_norm for marker in standard.national_name_markers):
-                para.text = standard.national_motto_top
+                set_paragraph_text_keep_shapes(para, standard.national_motto_top)
             elif standard.national_motto_markers and all(
                 marker.lower() in stripped.lower() for marker in standard.national_motto_markers
             ):
-                para.text = standard.national_motto_sub
+                set_paragraph_text_keep_shapes(para, standard.national_motto_sub)
 
         fmt = component_format(standard, role)
         for run in para.runs:
             if not run.text:
                 continue
             if "date_format" in rules:
-                run.text = _fix_date_text(run.text)
+                set_run_text_keep_shapes(run, _fix_date_text(run.text))
             if "extra_whitespace" in rules:
-                run.text = _fix_whitespace_text(run.text)
+                set_run_text_keep_shapes(run, _fix_whitespace_text(run.text))
             if "font_name" in rules:
                 _set_run_font(run, standard.font_name)
             if "font_size" in rules and is_body:
@@ -317,6 +319,9 @@ def fix_docx_bytes(
                 pf.first_line_indent = Mm(standard.first_line_indent_mm_default)
             if "line_spacing" in rules:
                 pf.line_spacing = standard.line_spacing_default
+
+    if "rule_line" in rules:
+        apply_rule_lines(doc, standard)
 
     if "page_number" in rules:
         _fix_page_numbers(doc, standard)
